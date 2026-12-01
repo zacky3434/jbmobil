@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}AeroDrive — Modern Automotive Platform{% endblock %}</title>
+    <script>
+        (function () {
+            const saved = localStorage.getItem('aerodrive_theme') || 'dark';
+            if (saved === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        obsidian: '#0F172A',
+                        offwhite: '#FAFAFA',
+                        rentalCyan: '#06B6D4',
+                        buyPurple: '#7C3AED',
+                    },
+                    borderRadius: {
+                        card: '16px',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .cyan-glow { box-shadow: 0 10px 26px -6px rgba(6, 182, 212, 0.38); }
+        .purple-glow { box-shadow: 0 10px 26px -6px rgba(124, 58, 237, 0.38); }
+        .card-shadow { box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04); }
+        .dark .card-shadow { box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.52); }
+        @media print {
+            body * { visibility: hidden; }
+            #eContractPrintArea, #eContractPrintArea * { visibility: visible; }
+            #eContractPrintArea { position: fixed; inset: 0; background: #ffffff !important; color: #0f172a !important; padding: 24px; }
+        }
+    </style>
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="bg-offwhite dark:bg-obsidian text-slate-900 dark:text-slate-100 min-h-screen transition-colors duration-300 font-sans pb-20">
+
+    <!-- Subtle Ambient Glow -->
+    <div class="fixed inset-0 pointer-events-none overflow-hidden z-0">
+        <div class="absolute -top-40 -left-32 w-[420px] h-[420px] rounded-full bg-rentalCyan/10 blur-[130px]"></div>
+        <div class="absolute top-1/3 -right-32 w-[420px] h-[420px] rounded-full bg-buyPurple/10 blur-[130px]"></div>
+    </div>
+
+    <div id="appWrapper" class="relative z-10 max-w-[1380px] mx-auto px-4 sm:px-6 lg:px-8 py-5">
+
+        <!-- CLEAN SINGLE-LINE NAVBAR -->
+        <header class="sticky top-4 z-40 bg-white/85 dark:bg-slate-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 rounded-card px-4 sm:px-6 py-3 mb-7 card-shadow flex items-center justify-between gap-4 overflow-x-auto no-scrollbar">
+            <!-- Brand -->
+            <a href="{{ url_for('showroom') }}" class="flex items-center gap-2.5 flex-shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-rentalCyan to-buyPurple flex items-center justify-center shadow-md">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                    </svg>
+                </div>
+                <span class="font-extrabold text-lg tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-slate-900 via-buyPurple to-rentalCyan dark:from-white dark:via-slate-200 dark:to-rentalCyan whitespace-nowrap">
+                    AERODRIVE
+                </span>
+            </a>
+
+            <!-- Center Navigation -->
+            <nav class="flex items-center gap-1.5 whitespace-nowrap flex-shrink-0">
+                <a href="{{ url_for('showroom') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' if request.endpoint == 'showroom' else 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                    Showroom
+                </a>
+                {% if current_user %}
+                <a href="{{ url_for('garage_page') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 {{ 'bg-rentalCyan text-slate-950 cyan-glow' if request.endpoint == 'garage_page' else 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                    <span>Garasi Saya</span>
+                    <span class="w-2 h-2 rounded-full {{ 'bg-emerald-400' if current_user.kyc_status == 'verified' else 'bg-amber-400 animate-pulse' }}"></span>
+                </a>
+                {% endif %}
+                {% if current_user and current_user.role == 'admin' %}
+                <a href="{{ url_for('admin_dashboard') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold transition {{ 'bg-buyPurple text-white purple-glow' if request.endpoint == 'admin_dashboard' else 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800' }}">
+                    Admin Analitik
+                </a>
+                {% endif %}
+            </nav>
+
+            <!-- Right Controls -->
+            <div class="flex items-center gap-2.5 whitespace-nowrap flex-shrink-0">
+                {% block nav_actions %}{% endblock %}
+
+                <button onclick="toggleTheme()" aria-label="Toggle Theme" class="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-amber-300 hover:border-rentalCyan transition">
+                    <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+                    </svg>
+                </button>
+
+                {% if current_user %}
+                <div class="flex items-center gap-2.5 pl-1">
+                    {% if current_user.avatar_url %}
+                    <img src="{{ current_user.avatar_url }}" alt="{{ current_user.full_name }}" class="w-8 h-8 rounded-xl object-cover border border-slate-300 dark:border-slate-700" />
+                    {% else %}
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-rentalCyan to-buyPurple text-white font-bold text-xs flex items-center justify-center">
+                        {{ current_user.full_name[:2] | upper }}
+                    </div>
+                    {% endif %}
+                    <div class="hidden sm:block text-left leading-tight">
+                        <span class="block text-xs font-bold">{{ current_user.full_name.split()[0] }}</span>
+                        <span class="block text-[10px] font-mono uppercase {{ 'text-buyPurple dark:text-purple-400' if current_user.role == 'admin' else 'text-rentalCyan' }}">
+                            {{ current_user.role }}
+                        </span>
+                    </div>
+                    <a href="{{ url_for('logout') }}" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white transition">
+                        Keluar
+                    </a>
+                </div>
+                {% else %}
+                <a href="{{ url_for('auth_page') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-rentalCyan to-buyPurple text-white shadow-md hover:opacity-90 transition">
+                    Masuk / Daftar
+                </a>
+                {% endif %}
+            </div>
+        </header>
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <!-- SHARED DIGITAL E-CONTRACT QR MODAL -->
+    <div id="eContractModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-4 overflow-y-auto">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-card max-w-lg w-full overflow-hidden card-shadow">
+            <div id="eContractPrintArea" class="p-6">
+                <div class="flex items-center justify-between border-b border-dashed border-slate-300 dark:border-slate-700 pb-4 mb-4">
+                    <div>
+                        <span class="text-[10px] font-mono uppercase tracking-widest text-rentalCyan font-bold">AeroDrive • Verified E-Contract</span>
+                        <h3 id="ecCode" class="text-xl font-extrabold font-mono mt-0.5"></h3>
+                    </div>
+                    <div id="ecQrBox" class="p-2 bg-white rounded-xl border border-slate-200"></div>
+                </div>
+                <div class="space-y-2 text-xs font-mono">
+                    <div class="flex justify-between"><span class="text-slate-400">Pelanggan</span><strong id="ecCustomer"></strong></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Kendaraan</span><strong id="ecVehicle"></strong></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Kode Unit</span><span id="ecUnitCode"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Warna & Interior</span><span id="ecColor"></span></div>
+                    <div class="flex justify-between"><span class="text-slate-400">Skema / Jadwal</span><span id="ecSchedule"></span></div>
+                    <div id="ecTradeInRow" class="hidden flex justify-between text-emerald-500"><span>Potongan Trade-In</span><strong id="ecTradeIn"></strong></div>
+                    <div id="ecInstallmentRow" class="hidden flex justify-between text-buyPurple dark:text-purple-400"><span>Cicilan / Bulan</span><strong id="ecInstallment"></strong></div>
+                    <div class="pt-3 mt-3 border-t border-dashed border-slate-300 dark:border-slate-700 flex justify-between text-base">
+                        <span class="font-bold">TOTAL KONTRAK</span>
+                        <strong id="ecTotal" class="text-rentalCyan"></strong>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 pb-5 flex items-center gap-3">
+                <button onclick="window.print()" class="flex-1 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-extrabold">
+                    Cetak / Simpan PDF
+                </button>
+                <button onclick="closeEContractModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('aerodrive_theme', isDark ? 'dark' : 'light');
+            window.dispatchEvent(new CustomEvent('aerodrive-theme-changed', { detail: { isDark } }));
+        }
+
+        let reloadAfterContractClose = false;
+        function openEContractModal(tx, shouldReload = false) {
+            reloadAfterContractClose = shouldReload;
+            document.getElementById('ecCode').textContent = tx.booking_code;
+            document.getElementById('ecCustomer').textContent = tx.customer_name;
+            document.getElementById('ecVehicle').textContent = tx.vehicle_name;
+            document.getElementById('ecUnitCode').textContent = tx.unit_code;
+            document.getElementById('ecColor').textContent = `${tx.ext_color_name} (${tx.int_trim})`;
+            document.getElementById('ecSchedule').textContent = tx.transaction_type === 'rent' ? `${tx.start_date} s/d ${tx.end_date} (${tx.rental_days} Hr)` : tx.payment_method;
+            document.getElementById('ecTotal').textContent = `Rp ${Number(tx.total_price).toLocaleString('id-ID')}`;
+
+            const tiRow = document.getElementById('ecTradeInRow');
+            if (tx.trade_in_value > 0) {
+                tiRow.classList.remove('hidden');
+                document.getElementById('ecTradeIn').textContent = `-Rp ${Number(tx.trade_in_value).toLocaleString('id-ID')}`;
+            } else tiRow.classList.add('hidden');
+
+            const instRow = document.getElementById('ecInstallmentRow');
+            if (tx.monthly_installment > 0) {
+                instRow.classList.remove('hidden');
+                document.getElementById('ecInstallment').textContent = `Rp ${Number(tx.monthly_installment).toLocaleString('id-ID')}/bln`;
+            } else instRow.classList.add('hidden');
+
+            const qrBox = document.getElementById('ecQrBox');
+            qrBox.innerHTML = '';
+            new QRCode(qrBox, {
+                text: `AERODRIVE|${tx.booking_code}|${tx.customer_name}|${tx.unit_code}|${tx.total_price}`,
+                width: 76,
+                height: 76
+            });
+
+            document.getElementById('eContractModal').classList.remove('hidden');
+            document.getElementById('eContractModal').classList.add('flex');
+        }
+        function closeEContractModal() {
+            document.getElementById('eContractModal').classList.add('hidden');
+            document.getElementById('eContractModal').classList.remove('flex');
+            if (reloadAfterContractClose) window.location.reload();
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

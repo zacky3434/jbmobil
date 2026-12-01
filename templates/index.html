@@ -1,0 +1,2143 @@
+{% extends "base.html" %}
+{% block title %}AeroDrive — Showroom, Jual Beli & Rental Harian{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
+<style>
+    .studio-backdrop {
+        background: radial-gradient(ellipse at 50% 42%, rgba(255, 255, 255, 0.98) 0%, rgba(241, 245, 249, 0.95) 62%, rgba(226, 232, 240, 0.9) 100%);
+    }
+    .dark .studio-backdrop {
+        background: radial-gradient(ellipse at 50% 42%, rgba(30, 41, 59, 0.95) 0%, rgba(15, 23, 42, 0.98) 64%, rgba(2, 6, 23, 1) 100%);
+    }
+</style>
+{% endblock %}
+
+{% block nav_actions %}
+<button type="button" onclick="openSellModal()" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-buyPurple hover:bg-purple-600 text-white purple-glow transition">
+    + Jual Mobil
+</button>
+{% endblock %}
+
+{% block content %}
+
+<!-- ======================================================================= -->
+<!-- 1. HERO INTERACTIVE 3D SHOWROOM (PUTAR BEBAS TANPA TULISAN 360°)        -->
+<!-- ======================================================================= -->
+{% if vehicles %}
+<section class="bg-white dark:bg-slate-900 rounded-[22px] border border-slate-200/80 dark:border-slate-800 overflow-hidden card-shadow mb-7">
+    <div class="grid grid-cols-1 lg:grid-cols-12">
+
+        <!-- KIRI: Panggung Mobil 3D Interaktif -->
+        <div class="lg:col-span-7 studio-backdrop relative min-h-[340px] sm:min-h-[410px] flex flex-col justify-between p-5 select-none">
+            <div class="flex items-center justify-between z-20">
+                <span id="heroBadge" class="px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase bg-buyPurple text-white">
+                    Showroom • Beli Mobil
+                </span>
+                <div class="flex items-center gap-1.5">
+                    <button type="button" onclick="stepHeroCar(-1)" aria-label="Unit Sebelumnya" class="w-8 h-8 rounded-full bg-white/85 dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold hover:border-rentalCyan transition">
+                        ‹
+                    </button>
+                    <button type="button" onclick="stepHeroCar(1)" aria-label="Unit Berikutnya" class="w-8 h-8 rounded-full bg-white/85 dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 flex items-center justify-center font-bold hover:border-rentalCyan transition">
+                        ›
+                    </button>
+                </div>
+            </div>
+
+            <!-- Canvas WebGL 3D Mobil -->
+            <div class="relative w-full h-[250px] sm:h-[300px] my-auto z-10">
+                <div id="heroThreeMount" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+                <!-- Garis Lengkung Lantai Studio Tanpa Tulisan 360° -->
+                <svg class="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-1 w-[86%] max-w-[490px] h-14 z-0" viewBox="0 0 500 70" fill="none">
+                    <defs>
+                        <linearGradient id="orbitArcGrad" x1="0" y1="35" x2="500" y2="35" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#94A3B8" stop-opacity="0"/>
+                            <stop offset="20%" stop-color="#94A3B8" stop-opacity="0.55"/>
+                            <stop offset="50%" stop-color="#06B6D4" stop-opacity="0.9"/>
+                            <stop offset="80%" stop-color="#94A3B8" stop-opacity="0.55"/>
+                            <stop offset="100%" stop-color="#94A3B8" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <path d="M 18 20 Q 250 74 482 20" stroke="url(#orbitArcGrad)" stroke-width="2" stroke-linecap="round"/>
+                </svg>
+            </div>
+
+            <!-- Indikator Unit & Swatch Ganti Warna Langsung -->
+            <div class="flex flex-wrap items-center justify-between gap-3 z-20">
+                <div id="heroDots" class="flex items-center gap-1.5"></div>
+                <div id="heroQuickSwatches" class="flex items-center gap-2"></div>
+            </div>
+        </div>
+
+        <!-- KANAN: Spesifikasi, Harga & Aksi Utama -->
+        <div class="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between bg-white dark:bg-slate-900">
+            <div>
+                <div class="flex items-center justify-between text-xs font-mono text-slate-400 mb-2">
+                    <span id="heroMeta"></span>
+                    <span id="heroStatus" class="font-semibold text-emerald-500"></span>
+                </div>
+
+                <h1 id="heroName" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight mb-2"></h1>
+                <p id="heroColorPolicy" class="text-xs text-slate-500 dark:text-slate-400 mb-6"></p>
+
+                <div class="grid grid-cols-3 gap-3 mb-6">
+                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-800 p-3.5">
+                        <span class="block text-[10px] font-mono uppercase text-slate-400">Tenaga</span>
+                        <strong id="heroHp" class="text-base font-extrabold font-mono mt-0.5 block"></strong>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-800 p-3.5">
+                        <span class="block text-[10px] font-mono uppercase text-slate-400">0–100 km/j</span>
+                        <strong id="heroAccel" class="text-base font-extrabold font-mono text-rentalCyan mt-0.5 block"></strong>
+                    </div>
+                    <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-800 p-3.5">
+                        <span class="block text-[10px] font-mono uppercase text-slate-400">Jarak Tempuh</span>
+                        <strong id="heroRange" class="text-base font-extrabold font-mono text-buyPurple dark:text-purple-400 mt-0.5 block"></strong>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <span id="heroPriceLabel" class="block text-[11px] font-mono uppercase text-slate-400 mb-1"></span>
+                    <div id="heroPrice" class="text-2xl sm:text-3xl font-extrabold font-mono"></div>
+                </div>
+            </div>
+
+            <div class="space-y-2.5">
+                <button type="button" id="heroPrimaryBtn" onclick="openHeroVehicleModal()" class="w-full py-3.5 rounded-xl text-sm font-extrabold transition flex items-center justify-center gap-2 bg-buyPurple text-white">
+                    Kustom Warna & Beli →
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button type="button" onclick="openTestDriveModal(heroCar())" class="py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 hover:border-rentalCyan text-slate-700 dark:text-slate-200 transition">
+                        Jadwalkan Test Drive
+                    </button>
+                    <button type="button" onclick="toggleCompare(heroCar())" class="py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 hover:border-buyPurple text-slate-700 dark:text-slate-200 transition">
+                        Bandingkan Unit
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+
+<!-- ======================================================================= -->
+<!-- 2. SMART MOBILITY HUB (5 FITUR INTERAKTIF DALAM 1 PANEL RAPI)           -->
+<!-- ======================================================================= -->
+<section class="bg-white dark:bg-slate-900 rounded-[20px] border border-slate-200/80 dark:border-slate-800 p-4 sm:p-5 mb-6 card-shadow">
+    <!-- Navigasi 5 Tab -->
+    <div class="flex items-center justify-between gap-3 pb-3.5 mb-4 border-b border-slate-100 dark:border-slate-800 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+            <button type="button" onclick="switchHubTab('finder')" id="hubBtn-finder" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 whitespace-nowrap transition">
+                📅 Cek Tanggal & Budget
+            </button>
+            <button type="button" onclick="switchHubTab('activity')" id="hubBtn-activity" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                👤 Aktivitas Saya
+            </button>
+            <button type="button" onclick="switchHubTab('tradein')" id="hubBtn-tradein" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                ♻️ Taksir Tukar Tambah
+            </button>
+            <button type="button" onclick="switchHubTab('matcher')" id="hubBtn-matcher" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                ✨ Pencocok Cerdas
+            </button>
+            <button type="button" onclick="switchHubTab('promo')" id="hubBtn-promo" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                🎟️ Promo & Voucher
+            </button>
+        </div>
+
+        <!-- Indikator Voucher Aktif -->
+        <div id="hubActiveVoucherBadge" class="hidden items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-500 text-[11px] font-mono font-bold flex-shrink-0">
+            <span id="hubVoucherText"></span>
+            <button type="button" onclick="clearVoucher()" class="hover:text-rose-400">✕</button>
+        </div>
+    </div>
+
+    <!-- TAB 1: CEK TANGGAL KOSONG (RENTAL) + FILTER BUDGET/CICILAN (BELI) -->
+    <div id="hubPanel-finder" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-rentalCyan/30">
+            <div class="flex items-center justify-between mb-2.5">
+                <span class="text-xs font-extrabold text-rentalCyan uppercase font-mono">Cek Tanggal Kosong (Rental)</span>
+                <button type="button" onclick="resetDateAvailability()" id="resetDateBtn" class="hidden text-[11px] text-rose-400 hover:underline font-semibold">Reset Tanggal</button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+                <div>
+                    <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Tanggal Ambil</label>
+                    <input id="hubStartDate" type="date" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+                </div>
+                <div>
+                    <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Tanggal Kembali</label>
+                    <input id="hubEndDate" type="date" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700" />
+                </div>
+                <button type="button" onclick="runDateAvailabilityCheck()" class="w-full py-2.5 px-3 rounded-xl bg-rentalCyan hover:bg-cyan-400 text-slate-950 font-extrabold text-xs cyan-glow transition">
+                    Cek Unit Ready
+                </button>
+            </div>
+            <p id="hubDateStatus" class="text-[11px] text-slate-500 dark:text-slate-400 mt-2">
+                Pilih tanggal sewa untuk langsung menyaring unit yang bebas bentrok & melihat estimasi tarif.
+            </p>
+        </div>
+
+        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-buyPurple/30">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-extrabold text-buyPurple dark:text-purple-400 uppercase font-mono">Filter Budget Cicilan (Beli)</span>
+                <strong id="hubBudgetLabel" class="text-xs font-mono text-slate-800 dark:text-white">Semua Budget</strong>
+            </div>
+            <input id="hubBudgetSlider" type="range" min="30" max="150" step="10" value="150" oninput="applyBudgetFilter()" class="w-full accent-buyPurple cursor-pointer my-2" />
+            <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                <span>Estimasi DP 25% • Tenor 36 Bln</span>
+                <button type="button" onclick="resetBudgetFilter()" id="resetBudgetBtn" class="hidden text-rose-400 hover:underline font-semibold">Reset Budget</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: STATUS AKTIF PELANGGAN & PENGINGAT CEPAT -->
+    <div id="hubPanel-activity" class="hidden">
+        {% if current_user %}
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+                <div>
+                    <span class="text-[10px] font-mono uppercase text-slate-400">Verifikasi SIM A & KTP</span>
+                    <div class="mt-1.5 flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full {{ 'bg-emerald-400' if current_user.kyc_status == 'verified' else ('bg-amber-400 animate-pulse' if current_user.kyc_status == 'pending' else 'bg-rose-400') }}"></span>
+                        <strong class="text-sm uppercase font-mono">{{ current_user.kyc_status }}</strong>
+                    </div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                        {{ 'Akun siap memesan semua unit Rental Harian.' if current_user.kyc_status == 'verified' else 'Lengkapi SIM/KTP agar bisa booking rental harian.' }}
+                    </p>
+                </div>
+                <a href="{{ url_for('garage_page') }}" class="mt-3 inline-block text-rentalCyan font-bold hover:underline">Kelola di Garasi Saya →</a>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+                <div>
+                    <span class="text-[10px] font-mono uppercase text-slate-400">Agenda Terdekat Anda</span>
+                    {% if user_summary and user_summary.active_rental %}
+                    <strong class="block text-sm mt-1.5 text-rentalCyan">{{ user_summary.active_rental.vehicle_name }}</strong>
+                    <span class="block font-mono text-[11px] text-slate-400 mt-0.5">Rental: {{ user_summary.active_rental.start_date }} s/d {{ user_summary.active_rental.end_date }}</span>
+                    <span id="hubCountdownText" data-target-date="{{ user_summary.active_rental.end_date }}" data-label="Pengembalian" class="inline-block mt-2 px-2.5 py-0.5 rounded-full bg-rentalCyan/15 text-rentalCyan font-mono font-bold text-[10px]"></span>
+                    {% elif user_summary and user_summary.next_test_drive %}
+                    <strong class="block text-sm mt-1.5 text-buyPurple dark:text-purple-400">{{ user_summary.next_test_drive.vehicle_name }}</strong>
+                    <span class="block font-mono text-[11px] text-slate-400 mt-0.5">Test Drive: {{ user_summary.next_test_drive.visit_date }} • {{ user_summary.next_test_drive.time_slot }}</span>
+                    <span id="hubCountdownText" data-target-date="{{ user_summary.next_test_drive.visit_date }}" data-label="Test Drive" class="inline-block mt-2 px-2.5 py-0.5 rounded-full bg-buyPurple/15 text-buyPurple dark:text-purple-300 font-mono font-bold text-[10px]"></span>
+                    {% else %}
+                    <strong class="block text-sm mt-1.5">Belum Ada Agenda Aktif</strong>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Jadwalkan Test Drive atau booking Rental Harian dari katalog di bawah.</p>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
+                <div>
+                    <span class="text-[10px] font-mono uppercase text-slate-400">E-Contract QR Terakhir</span>
+                    {% if user_summary and user_summary.latest_contract %}
+                    <strong class="block text-sm font-mono mt-1.5">{{ user_summary.latest_contract.booking_code }}</strong>
+                    <span class="block text-[11px] text-slate-400">{{ user_summary.latest_contract.vehicle_name }}</span>
+                    {% else %}
+                    <strong class="block text-sm mt-1.5">Belum Ada Kontrak</strong>
+                    <span class="block text-[11px] text-slate-400">Bukti QR Pass akan muncul otomatis setelah transaksi.</span>
+                    {% endif %}
+                </div>
+                {% if user_summary and user_summary.latest_contract %}
+                <button type="button" onclick='openEContractModal({{ user_summary.latest_contract | tojson | safe }})' class="mt-3 w-full py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-extrabold text-xs">
+                    Buka QR E-Contract (1-Klik)
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        {% else %}
+        <div class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <strong class="text-sm block">Masuk untuk Melihat Status SIM/KTP, Hitung Mundur Agenda & QR Pass</strong>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Akses seluruh kontrak rental, riwayat pembelian, dan jadwal Test Drive langsung dari halaman depan.</p>
+            </div>
+            <a href="{{ url_for('auth_page') }}" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rentalCyan to-buyPurple text-white font-extrabold text-xs">Masuk / Daftar →</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- TAB 3: CEK TAKSIRAN HARGA MOBIL LAMA (QUICK TRADE-IN ESTIMATOR) -->
+    <div id="hubPanel-tradein" class="hidden">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+                <div>
+                    <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Segmen Mobil</label>
+                    <select id="qtSegment" onchange="runQuickTradeIn()" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <option value="city">City Car</option>
+                        <option value="mpv" selected>MPV / SUV</option>
+                        <option value="sedan">Executive Sedan</option>
+                        <option value="luxury">Luxury / EV</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Tahun</label>
+                    <input id="qtYear" type="number" min="2010" max="2026" value="2021" oninput="runQuickTradeIn()" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Kilometer</label>
+                    <input id="qtKm" type="number" step="5000" value="45000" oninput="runQuickTradeIn()" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block text-[10px] font-mono uppercase text-slate-400 mb-1">Kondisi</label>
+                    <select id="qtCondition" onchange="runQuickTradeIn()" class="w-full px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <option value="mint">Mint (Sangat Mulus)</option>
+                        <option value="good" selected>Good (Terawat)</option>
+                        <option value="fair">Fair (Standar)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5 p-4 rounded-2xl bg-slate-900 text-white border border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <span class="block text-[10px] font-mono uppercase text-emerald-400">Estimasi Nilai Jual / Trade-In</span>
+                    <strong id="qtEstimatedPrice" class="text-xl font-extrabold font-mono text-white">Rp 250.000.000</strong>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" onclick="applyTradeInToBuy()" class="px-3 py-2 rounded-xl bg-buyPurple hover:bg-purple-600 text-white font-bold text-[11px] whitespace-nowrap transition">
+                        Potong Harga Beli
+                    </button>
+                    <button type="button" onclick="openSellWithValuation()" class="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-[11px] whitespace-nowrap transition">
+                        Jual di Bursa
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 4: REKOMENDASI MOBIL SESUAI KEBUTUHAN (SMART MATCHER) -->
+    <div id="hubPanel-matcher" class="hidden">
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-left">
+            <button type="button" onclick="applySmartMatch('vip')" id="matchBtn-vip" class="match-btn p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-rentalCyan transition text-left">
+                <span class="text-base block mb-1">💼</span>
+                <strong class="block text-xs font-extrabold">Perjalanan Bisnis VIP</strong>
+                <span class="text-[11px] text-slate-400">Sedan eksekutif elegan siap sewa atau beli.</span>
+            </button>
+            <button type="button" onclick="applySmartMatch('weekend')" id="matchBtn-weekend" class="match-btn p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-rentalCyan transition text-left">
+                <span class="text-base block mb-1">🌴</span>
+                <strong class="block text-xs font-extrabold">Liburan Akhir Pekan</strong>
+                <span class="text-[11px] text-slate-400">Unit rental harian bertenaga & jarak tempuh jauh.</span>
+            </button>
+            <button type="button" onclick="applySmartMatch('daily_ev')" id="matchBtn-daily_ev" class="match-btn p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-emerald-400 transition text-left">
+                <span class="text-base block mb-1">🔋</span>
+                <strong class="block text-xs font-extrabold">Hemat Listrik Harian</strong>
+                <span class="text-[11px] text-slate-400">Full EV paling efisien untuk mobilitas kota.</span>
+            </button>
+            <button type="button" onclick="applySmartMatch('performance')" id="matchBtn-performance" class="match-btn p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 hover:border-buyPurple transition text-left">
+                <span class="text-base block mb-1">🏁</span>
+                <strong class="block text-xs font-extrabold">Performa Maksimal</strong>
+                <span class="text-[11px] text-slate-400">Tenaga terbesar (&gt;800 HP) & akselerasi tercepat.</span>
+            </button>
+        </div>
+        <div id="matchResetWrap" class="hidden mt-3 flex items-center justify-between text-xs bg-rentalCyan/10 border border-rentalCyan/30 px-3.5 py-2 rounded-xl">
+            <span id="matchStatusLabel" class="font-semibold text-rentalCyan"></span>
+            <button type="button" onclick="clearSmartMatch()" class="font-bold text-rose-400 hover:underline">Tampilkan Semua Unit</button>
+        </div>
+    </div>
+
+    <!-- TAB 5: PROMO & KODE VOUCHER AKTIF -->
+    <div id="hubPanel-promo" class="hidden">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            {% for v in (vouchers or []) %}
+            <div class="p-4 rounded-2xl border border-dashed {{ 'border-rentalCyan/50 bg-rentalCyan/5' if v.listing_type == 'rent' else 'border-buyPurple/50 bg-buyPurple/5' }} flex flex-col justify-between gap-3">
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold {{ 'bg-rentalCyan text-slate-950' if v.listing_type == 'rent' else 'bg-buyPurple text-white' }}">
+                            {{ v.badge }}
+                        </span>
+                        <code class="text-xs font-mono font-extrabold tracking-wider">{{ v.code }}</code>
+                    </div>
+                    <strong class="block text-sm font-extrabold">{{ v.title }}</strong>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{{ v.desc }}</p>
+                </div>
+                <button
+                    type="button"
+                    id="voucherBtn-{{ v.code }}"
+                    onclick="applyVoucher('{{ v.code }}')"
+                    class="voucher-apply-btn w-full py-2 rounded-xl text-xs font-extrabold transition {{ 'bg-rentalCyan text-slate-950 hover:bg-cyan-400' if v.listing_type == 'rent' else 'bg-buyPurple text-white hover:bg-purple-600' }}">
+                    Pakai Voucher Ini
+                </button>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================================= -->
+<!-- 3. TOOLBAR PENCARIAN, FILTER & PENGURUTAN                               -->
+<!-- ======================================================================= -->
+<section class="bg-white dark:bg-slate-900 rounded-card border border-slate-200/80 dark:border-slate-800 p-4 mb-6 card-shadow">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="setServiceMode('all')" id="tabAll" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 whitespace-nowrap transition">
+                Semua ({{ vehicles|length }})
+            </button>
+            <button type="button" onclick="setServiceMode('rent')" id="tabRent" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                Rental Harian
+            </button>
+            <button type="button" onclick="setServiceMode('buy')" id="tabBuy" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                Beli Mobil
+            </button>
+            <button type="button" onclick="setServiceMode('fav')" id="tabFav" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition">
+                ♥ Favorit (<span id="favCounter">{{ (favorite_ids or [])|length }}</span>)
+            </button>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 lg:max-w-xl">
+            <div class="relative flex-1">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                </svg>
+                <input id="searchInput" type="text" oninput="filterVehicles()" placeholder="Cari merek, model, EV, sunroof..." class="w-full pl-10 pr-4 py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800 border border-transparent focus:border-rentalCyan focus:outline-none transition" />
+            </div>
+
+            <select id="sortSelect" onchange="sortVehicles()" class="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-rentalCyan focus:outline-none">
+                <option value="default">Urutkan: Terbaru</option>
+                <option value="price_asc">Harga Terendah</option>
+                <option value="price_desc">Harga Tertinggi</option>
+                <option value="hp_desc">Tenaga Terbesar (HP)</option>
+                <option value="accel_asc">Akselerasi Tercepat</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-3 pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80 text-xs">
+        <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-[11px] text-slate-400 mr-1">Filter cepat:</span>
+            <button type="button" onclick="quickTag('EV')" class="px-2.5 py-1 rounded-lg bg-rentalCyan/10 text-rentalCyan font-mono text-[11px] font-bold hover:bg-rentalCyan hover:text-slate-950 transition">EV</button>
+            <button type="button" onclick="quickTag('Automatic')" class="px-2.5 py-1 rounded-lg bg-buyPurple/10 text-buyPurple dark:text-purple-300 font-mono text-[11px] font-bold hover:bg-buyPurple hover:text-white transition">Automatic</button>
+            <button type="button" onclick="quickTag('Sunroof')" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[11px] font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition">Sunroof</button>
+            <button type="button" onclick="quickTag('')" class="px-2 py-1 text-[11px] text-slate-400 hover:text-slate-200">Reset</button>
+        </div>
+
+        <div class="flex items-center gap-4 text-[11px] font-mono text-slate-400">
+            <span>Armada: <strong class="text-slate-800 dark:text-slate-200">{{ kpi.fleet_size }}</strong></span>
+            <span>Rental Aktif: <strong class="text-rentalCyan">{{ kpi.active_rentals }}</strong></span>
+            <span class="hidden sm:inline">Volume: <strong class="text-emerald-500">Rp {{ "{:,.0f}".format(kpi.revenue).replace(",", ".") }}</strong></span>
+        </div>
+    </div>
+</section>
+
+<!-- ======================================================================= -->
+<!-- 4. KATALOG KENDARAAN (GRID 3 KOLOM)                                     -->
+<!-- ======================================================================= -->
+<section id="vehicleGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+    {% for car in vehicles %}
+    <article
+        data-id="{{ car.id }}"
+        data-type="{{ car.listing_type }}"
+        data-price="{{ car.price }}"
+        data-hp="{{ car.horsepower }}"
+        data-accel="{{ car.zero_to_hundred }}"
+        data-search="{{ (car.name ~ ' ' ~ car.brand ~ ' ' ~ car.tags ~ ' ' ~ car.drivetrain) | lower }}"
+        class="vehicle-card bg-white dark:bg-slate-900 rounded-card border border-slate-200/80 dark:border-slate-800/90 overflow-hidden card-shadow hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between">
+        <div>
+            <div class="relative aspect-[16/10] bg-slate-950 overflow-hidden group">
+                <img src="{{ car.image_url }}" alt="{{ car.name }}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+                <div class="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-slate-950/20"></div>
+
+                <div class="absolute top-3 left-3 flex items-center gap-1.5">
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase {{ 'bg-rentalCyan text-slate-950' if car.listing_type == 'rent' else 'bg-buyPurple text-white' }}">
+                        {{ 'Rental Harian' if car.listing_type == 'rent' else 'Beli Mobil' }}
+                    </span>
+                    {% if car.model_url %}
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500 text-slate-950">
+                        3D GLB
+                    </span>
+                    {% endif %}
+                </div>
+
+                <div class="absolute top-3 right-3 flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        id="favBtn-{{ car.id }}"
+                        onclick="toggleFavorite({{ car.id }})"
+                        title="Simpan ke Favorit"
+                        class="w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center text-sm transition {{ 'bg-rose-500 text-white border-rose-400' if car.id in (favorite_ids or []) else 'bg-slate-950/70 text-slate-200 border-white/20 hover:border-rose-400' }}">
+                        ♥
+                    </button>
+                    <button
+                        type="button"
+                        id="cmpBtn-{{ car.id }}"
+                        onclick='toggleCompare({{ car | tojson | safe }})'
+                        class="px-2.5 h-8 rounded-full text-[11px] font-semibold bg-slate-950/70 text-slate-200 border border-white/20 hover:border-amber-400 backdrop-blur-md transition">
+                        Bandingkan
+                    </button>
+                </div>
+
+                <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between text-[11px] text-white font-mono">
+                    <span class="bg-slate-950/75 backdrop-blur-sm px-2.5 py-0.5 rounded-lg border border-white/10">
+                        {{ car.horsepower }} HP • {{ car.zero_to_hundred }}s
+                    </span>
+                    <button
+                        type="button"
+                        onclick="selectHeroById({{ car.id }})"
+                        class="flex items-center gap-1.5 bg-slate-950/75 hover:bg-slate-900 backdrop-blur-sm px-2.5 py-0.5 rounded-lg border border-white/15 transition">
+                        <span class="w-2.5 h-2.5 rounded-full border border-white" style="background-color: {{ car.stock_color_hex }};"></span>
+                        <span>{{ car.stock_color_name if car.listing_type == 'rent' else 'Custom Warna' }}</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="p-5">
+                <div class="flex items-center justify-between text-[11px] text-slate-400 font-mono mb-1">
+                    <span>{{ car.brand | upper }} • {{ car.year }} • {{ car.range_km }} km</span>
+                    <span class="{{ 'text-emerald-500' if car.status == 'Available' else 'text-amber-400' }} font-semibold">● {{ car.status }}</span>
+                </div>
+
+                <h3 class="text-[18px] leading-snug font-extrabold text-slate-900 dark:text-white mb-2.5">
+                    {{ car.name }}
+                </h3>
+
+                <!-- Badge Dinamis Smart Mobility Hub (Estimasi Tanggal / Budget / Rekomendasi) -->
+                <div id="cardDynamicBadge-{{ car.id }}" class="hidden mb-2.5 text-[11px] font-mono font-bold px-2.5 py-1.5 rounded-xl border"></div>
+
+                <div class="flex flex-wrap gap-1.5">
+                    {% for tag in car.tags.split(',')[:3] %}
+                    <span class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                        {{ tag.strip() }}
+                    </span>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <div class="px-5 pb-5 pt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2">
+            <div>
+                <span class="block text-[10px] font-mono uppercase text-slate-400">{{ 'Tarif Harian' if car.listing_type == 'rent' else 'Harga OTR' }}</span>
+                <div class="text-base sm:text-lg font-extrabold font-mono {{ 'text-rentalCyan' if car.listing_type == 'rent' else 'text-buyPurple dark:text-purple-400' }}">
+                    Rp {{ "{:,.0f}".format(car.price).replace(",", ".") }}{% if car.listing_type == 'rent' %}<span class="text-xs font-normal text-slate-400">/hr</span>{% endif %}
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button
+                    type="button"
+                    onclick='openTestDriveModal({{ car | tojson | safe }})'
+                    class="px-2.5 py-2.5 rounded-xl text-xs font-bold border border-slate-200 dark:border-slate-700 hover:border-rentalCyan text-slate-600 dark:text-slate-300 transition">
+                    Test Drive
+                </button>
+                <button
+                    type="button"
+                    onclick='openVehicleStudio({{ car | tojson | safe }})'
+                    class="px-3.5 py-2.5 rounded-xl text-xs font-bold transition {{ 'bg-rentalCyan hover:bg-cyan-400 text-slate-950 cyan-glow' if car.listing_type == 'rent' else 'bg-buyPurple hover:bg-purple-600 text-white purple-glow' }}">
+                    {{ 'Sewa →' if car.listing_type == 'rent' else 'Beli →' }}
+                </button>
+            </div>
+        </div>
+    </article>
+    {% endfor %}
+</section>
+
+<!-- ======================================================================= -->
+<!-- 5. RIWAYAT TRANSAKSI & E-CONTRACT TERBARU                               -->
+<!-- ======================================================================= -->
+<section class="bg-white dark:bg-slate-900 rounded-card border border-slate-200/80 dark:border-slate-800 p-5 card-shadow">
+    <div class="flex items-center justify-between mb-4">
+        <div>
+            <h3 class="text-base font-extrabold">Riwayat Transaksi & E-Contract Terbaru</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Bukti reservasi rental harian dan pembelian unit showroom</p>
+        </div>
+        {% if current_user %}
+        <a href="{{ url_for('garage_page') }}" class="text-xs font-bold text-rentalCyan hover:underline">Lihat Garasi Saya →</a>
+        {% endif %}
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+            <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-mono uppercase">
+                    <th class="py-2.5 px-3">Kode E-Contract</th>
+                    <th class="py-2.5 px-3">Pelanggan & Unit</th>
+                    <th class="py-2.5 px-3">Skema / Jadwal</th>
+                    <th class="py-2.5 px-3">Warna & Trim</th>
+                    <th class="py-2.5 px-3 text-right">Total Nilai</th>
+                    <th class="py-2.5 px-3 text-right">E-Pass</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800">
+                {% for tx in (transactions or []) %}
+                <tr>
+                    <td class="py-3 px-3 font-mono font-bold text-rentalCyan">{{ tx.booking_code }}</td>
+                    <td class="py-3 px-3">
+                        <strong class="block">{{ tx.customer_name }}</strong>
+                        <span class="text-[11px] text-slate-400">{{ tx.vehicle_name }}</span>
+                    </td>
+                    <td class="py-3 px-3 font-mono">
+                        {% if tx.transaction_type == 'rent' %}
+                        <span class="px-2 py-0.5 rounded bg-rentalCyan/15 text-rentalCyan font-bold">{{ tx.start_date }} s/d {{ tx.end_date }}</span>
+                        {% else %}
+                        <span class="px-2 py-0.5 rounded bg-buyPurple/15 text-buyPurple dark:text-purple-300 font-bold">{{ tx.payment_method }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-3">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full border border-white/40" style="background-color: {{ tx.ext_color_hex }};"></span>
+                            <span>{{ tx.ext_color_name }}</span>
+                        </div>
+                    </td>
+                    <td class="py-3 px-3 text-right font-mono font-bold">
+                        Rp {{ "{:,.0f}".format(tx.total_price).replace(",", ".") }}
+                    </td>
+                    <td class="py-3 px-3 text-right">
+                        <button type="button" onclick='openEContractModal({{ tx | tojson | safe }})' class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-mono font-bold">
+                            QR Pass
+                        </button>
+                    </td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="6" class="py-6 text-center text-slate-400">Belum ada transaksi.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- FLOATING COMPARE DOCK -->
+<div id="compareDock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 hidden bg-slate-900/95 text-white border border-slate-700 backdrop-blur-xl px-5 py-3 rounded-2xl shadow-2xl items-center gap-4">
+    <div class="flex items-center gap-2">
+        <span class="text-xs font-mono uppercase text-rentalCyan font-bold">Komparasi:</span>
+        <div id="compareChips" class="flex items-center gap-2"></div>
+    </div>
+    <button type="button" onclick="openCompareModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-rentalCyan to-buyPurple text-white text-xs font-extrabold">Bandingkan</button>
+    <button type="button" onclick="clearCompare()" class="text-xs text-slate-400 hover:text-rose-400">Hapus</button>
+</div>
+
+<!-- COMPARE MODAL -->
+<div id="compareModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card max-w-4xl w-full p-6 card-shadow">
+        <div class="flex items-center justify-between pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="text-lg font-extrabold">Perbandingan Spesifikasi & Performa</h3>
+            <button type="button" onclick="closeCompareModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800">✕</button>
+        </div>
+        <div id="compareTableContainer" class="overflow-x-auto"></div>
+    </div>
+</div>
+
+<!-- TEST DRIVE MODAL -->
+<div id="testDriveModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card max-w-md w-full p-6 card-shadow">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+            <div>
+                <span class="text-[10px] font-mono uppercase text-rentalCyan font-bold">Booking Jadwal</span>
+                <h3 class="text-lg font-extrabold">Test Drive & Inspeksi Unit</h3>
+                <p id="tdCarTitle" class="text-xs text-slate-400 mt-0.5"></p>
+            </div>
+            <button type="button" onclick="closeTestDriveModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800">✕</button>
+        </div>
+
+        {% if not current_user %}
+        <p class="text-xs text-slate-400 mb-4">Silakan login terlebih dahulu agar jadwal Test Drive tersimpan di Garasi Saya.</p>
+        <a href="{{ url_for('auth_page') }}" class="block text-center py-3 rounded-xl bg-rentalCyan text-slate-950 font-extrabold text-xs">Masuk / Daftar</a>
+        {% else %}
+        <form onsubmit="submitTestDrive(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Tanggal</label>
+                    <input id="tdDate" type="date" required class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Sesi Jam</label>
+                    <select id="tdTime" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono">
+                        <option value="09:30 WIB">09:30 WIB</option>
+                        <option value="13:00 WIB">13:00 WIB</option>
+                        <option value="15:30 WIB">15:30 WIB</option>
+                        <option value="17:00 WIB">17:00 WIB</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label class="block font-bold mb-1">Lokasi Test Drive</label>
+                <select id="tdLocation" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <option value="Showroom AeroDrive">Datang ke Showroom AeroDrive</option>
+                    <option value="Antar ke Rumah / Kantor">Home Test Drive (Unit Diantar ke Lokasi Anda)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block font-bold mb-1">Nomor WhatsApp / HP</label>
+                <input id="tdPhone" type="tel" required placeholder="0812xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+            </div>
+            <div>
+                <label class="block font-bold mb-1">Catatan (Opsional)</label>
+                <input id="tdNotes" placeholder="Alamat rumah atau permintaan khusus..." class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+            </div>
+            <div id="tdFeedback" class="hidden p-2.5 rounded-xl font-semibold"></div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-rentalCyan hover:bg-cyan-400 text-slate-950 font-extrabold cyan-glow transition">
+                Konfirmasi Jadwal Test Drive
+            </button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ======================================================================= -->
+<!-- MODAL DETAIL, GANTI WARNA 3D & CHECKOUT                                 -->
+<!-- ======================================================================= -->
+<div id="studioModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card max-w-6xl w-full overflow-hidden card-shadow my-auto">
+        <div class="px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span id="studioBadge" class="px-3 py-1 rounded-full text-xs font-mono font-bold uppercase"></span>
+                <div>
+                    <h3 id="studioTitle" class="text-lg font-extrabold"></h3>
+                    <p id="studioUnitCode" class="text-xs font-mono text-slate-400"></p>
+                </div>
+            </div>
+            <button type="button" onclick="closeStudioModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:text-rose-500">✕</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12">
+            <!-- KIRI: Viewport 3D Interaktif + Foto Unit -->
+            <div class="lg:col-span-6 studio-backdrop relative flex flex-col justify-between p-5 select-none">
+                <div class="flex items-center justify-between z-20">
+                    <div class="inline-flex p-1 rounded-xl bg-slate-900/10 dark:bg-slate-800/90 text-[11px] font-bold">
+                        <button type="button" onclick="switchModalView('interactive')" id="mvTabInteractive" class="px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition">
+                            Inspeksi 3D
+                        </button>
+                        <button type="button" onclick="switchModalView('photo')" id="mvTabPhoto" class="px-3 py-1 rounded-lg text-slate-600 dark:text-slate-300 transition">
+                            Foto Unit
+                        </button>
+                    </div>
+                    <span id="activeColorLabel" class="text-[11px] font-mono font-bold text-slate-700 dark:text-rentalCyan truncate max-w-[200px]"></span>
+                </div>
+
+                <!-- Container Three.js Modal -->
+                <div id="modalInteractiveWrap" class="relative w-full h-[290px] sm:h-[330px] my-2">
+                    <div id="modalThreeMount" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+                    <svg class="pointer-events-none absolute left-1/2 -translate-x-1/2 bottom-1 w-[88%] h-12 z-0" viewBox="0 0 500 70" fill="none">
+                        <path d="M 18 20 Q 250 74 482 20" stroke="url(#orbitArcGrad)" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+
+                <!-- Foto Unit Asli -->
+                <div id="modalPhotoWrap" class="hidden w-full h-[290px] sm:h-[330px] my-2 rounded-xl overflow-hidden bg-slate-950">
+                    <img id="modalUnitPhoto" src="" alt="Foto Unit" class="w-full h-full object-cover" />
+                </div>
+
+                <div class="space-y-2 z-20">
+                    <div class="grid grid-cols-3 gap-2 text-center">
+                        <div class="bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 rounded-xl p-2">
+                            <span class="block text-[10px] font-mono text-slate-400">POWER</span>
+                            <strong id="specHp" class="text-sm font-mono"></strong>
+                        </div>
+                        <div class="bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 rounded-xl p-2">
+                            <span class="block text-[10px] font-mono text-slate-400">0–100 KM/H</span>
+                            <strong id="specAccel" class="text-sm font-mono text-rentalCyan"></strong>
+                        </div>
+                        <div class="bg-white/80 dark:bg-slate-900/90 border border-slate-200 dark:border-white/10 rounded-xl p-2">
+                            <span class="block text-[10px] font-mono text-slate-400">RANGE</span>
+                            <strong id="specRange" class="text-sm font-mono text-buyPurple dark:text-purple-400"></strong>
+                        </div>
+                    </div>
+                    <div id="evSavingsBadge" class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-mono text-emerald-600 dark:text-emerald-400 text-center"></div>
+                </div>
+            </div>
+
+            <!-- KANAN: Panel Rental / Beli -->
+            <div class="lg:col-span-6 p-5 max-h-[82vh] overflow-y-auto bg-white dark:bg-slate-900 flex flex-col justify-between">
+                <div>
+                    <!-- RENTAL PANEL -->
+                    <div id="rentalEnginePanel" class="hidden space-y-3.5">
+                        <div class="p-3 rounded-xl bg-rentalCyan/10 border border-rentalCyan/30 text-xs">
+                            <div class="font-mono font-bold text-rentalCyan uppercase mb-0.5">🔒 Warna Terkunci Sesuai Stok Unit</div>
+                            <p class="text-slate-600 dark:text-slate-300">
+                                Eksterior: <strong id="lockedColorBadge"></strong> • Interior: <strong id="lockedInteriorBadge"></strong>
+                            </p>
+                        </div>
+
+                        {% if not current_user %}
+                        <div class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-xs text-amber-500 dark:text-amber-400">
+                            Silakan <a href="{{ url_for('auth_page') }}" class="underline font-bold">Masuk / Daftar</a> terlebih dahulu untuk memesan rental.
+                        </div>
+                        {% elif current_user.kyc_status != 'verified' %}
+                        <div class="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-500 dark:text-rose-400">
+                            Status SIM A & KTP Anda: <strong class="uppercase">{{ current_user.kyc_status }}</strong>.
+                            <a href="{{ url_for('garage_page') }}" class="underline font-bold ml-1">Lengkapi di Garasi Saya →</a>
+                        </div>
+                        {% endif %}
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-mono font-bold uppercase text-slate-400 mb-1">Tanggal Ambil</label>
+                                <input id="rentStartDate" type="date" onchange="fetchRentalQuote()" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-mono font-bold uppercase text-slate-400 mb-1">Tanggal Kembali</label>
+                                <input id="rentEndDate" type="date" onchange="fetchRentalQuote()" class="w-full px-3 py-2 rounded-xl text-xs font-mono bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                            </div>
+                        </div>
+
+                        <div id="availabilityStatusBox" class="p-3 rounded-xl text-xs font-semibold border"></div>
+
+                        <div class="grid grid-cols-3 gap-2 text-xs">
+                            <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                                <input type="checkbox" value="chauffeur" onchange="fetchRentalQuote()" class="addon-cb accent-rentalCyan" />
+                                <div><span class="font-bold block">Chauffeur</span><span class="text-[10px] text-slate-400">+550rb/hr</span></div>
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                                <input type="checkbox" value="insurance" onchange="fetchRentalQuote()" class="addon-cb accent-rentalCyan" />
+                                <div><span class="font-bold block">All-Risk</span><span class="text-[10px] text-slate-400">+350rb/hr</span></div>
+                            </label>
+                            <label class="flex items-center gap-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-800 cursor-pointer">
+                                <input type="checkbox" value="airport" onchange="fetchRentalQuote()" class="addon-cb accent-rentalCyan" />
+                                <div><span class="font-bold block">Bandara</span><span class="text-[10px] text-slate-400">+250rb</span></div>
+                            </label>
+                        </div>
+
+                        <div id="rentalPriceBreakdown" class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-800 text-xs space-y-1 font-mono"></div>
+                    </div>
+
+                    <!-- BUYER PANEL -->
+                    <div id="buyerEnginePanel" class="hidden space-y-3.5">
+                        <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                            <button type="button" onclick="switchBuyerTab('color')" id="buyerTabColor" class="py-2 rounded-lg text-xs font-bold bg-buyPurple text-white">1. Kombinasi Warna</button>
+                            <button type="button" onclick="switchBuyerTab('finance')" id="buyerTabFinance" class="py-2 rounded-lg text-xs font-bold text-slate-500">2. Trade-In & Kredit</button>
+                        </div>
+
+                        <div id="buyerSubColor" class="space-y-3">
+                            <div>
+                                <div class="flex justify-between mb-1.5">
+                                    <label class="text-xs font-bold uppercase text-buyPurple dark:text-purple-400">Warna Eksterior (Khusus Pembeli)</label>
+                                    <span id="chosenExtName" class="text-xs font-mono text-slate-400"></span>
+                                </div>
+                                <div id="extColorSwatches" class="grid grid-cols-5 gap-2"></div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold uppercase text-buyPurple dark:text-purple-400 mb-1.5">Trim Interior</label>
+                                <div id="intTrimOptions" class="grid grid-cols-1 gap-2"></div>
+                            </div>
+                        </div>
+
+                        <div id="buyerSubFinance" class="hidden space-y-3 text-xs">
+                            <div class="flex gap-2">
+                                <button type="button" onclick="setPaymentMode('cash')" id="payCashBtn" class="flex-1 py-2 rounded-xl font-bold border border-buyPurple bg-buyPurple/15 text-buyPurple dark:text-purple-300">Tunai / Cash</button>
+                                <button type="button" onclick="setPaymentMode('credit')" id="payCreditBtn" class="flex-1 py-2 rounded-xl font-bold border border-slate-200 dark:border-slate-700 text-slate-500">Simulasi Kredit</button>
+                            </div>
+                            <div id="creditControls" class="hidden p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 space-y-2.5">
+                                <div>
+                                    <div class="flex justify-between font-mono mb-1"><span>Uang Muka (DP)</span><strong id="dpLabel" class="text-buyPurple dark:text-purple-400">25%</strong></div>
+                                    <input id="dpSlider" type="range" min="15" max="70" step="5" value="25" oninput="simulateFinance()" class="w-full accent-buyPurple" />
+                                </div>
+                                <select id="tenorSelect" onchange="simulateFinance()" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono">
+                                    <option value="12">12 Bulan (3.8%)</option>
+                                    <option value="24">24 Bulan (4.4%)</option>
+                                    <option value="36" selected>36 Bulan (4.9%)</option>
+                                    <option value="48">48 Bulan (5.5%)</option>
+                                    <option value="60">60 Bulan (6.2%)</option>
+                                </select>
+                            </div>
+                            <div class="p-3 rounded-xl bg-buyPurple/5 border border-buyPurple/25 space-y-2">
+                                <label class="flex items-center justify-between cursor-pointer">
+                                    <span class="font-bold text-buyPurple dark:text-purple-300">Tukar Tambah (Trade-In)</span>
+                                    <input id="useTradeInToggle" type="checkbox" onchange="toggleTradeInFields()" class="accent-buyPurple w-4 h-4" />
+                                </label>
+                                <div id="tradeInFields" class="hidden grid grid-cols-2 gap-2">
+                                    <select id="tradeSegment" onchange="simulateFinance()" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                                        <option value="city">City Car</option>
+                                        <option value="mpv" selected>MPV / SUV</option>
+                                        <option value="sedan">Executive Sedan</option>
+                                        <option value="luxury">Luxury / EV</option>
+                                    </select>
+                                    <input id="tradeYear" type="number" value="2021" oninput="simulateFinance()" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono" />
+                                    <input id="tradeKm" type="number" value="45000" step="5000" oninput="simulateFinance()" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono" />
+                                    <select id="tradeCondition" onchange="simulateFinance()" class="px-2 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700">
+                                        <option value="mint">Mint</option>
+                                        <option value="good" selected>Good</option>
+                                        <option value="fair">Fair</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div id="financeSummaryBox" class="p-3 rounded-xl bg-slate-900 text-white border border-slate-700 font-mono space-y-1"></div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3.5">
+                        <label class="block text-[11px] font-mono font-bold uppercase text-slate-400 mb-1">Nama Pemesan / Pembeli</label>
+                        <input id="customerNameInput" type="text" value="{{ current_user.full_name if current_user else '' }}" placeholder="Nama lengkap..." class="w-full px-3.5 py-2 rounded-xl text-sm bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-rentalCyan focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800">
+                    <div id="checkoutFeedback" class="hidden text-xs font-semibold p-3 rounded-xl mb-3"></div>
+                    <button type="button" id="confirmCheckoutBtn" onclick="submitCheckout()" class="w-full py-3 rounded-xl font-extrabold text-sm transition">
+                        <span id="confirmCheckoutText">Konfirmasi & Terbitkan E-Contract QR</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- SELL CAR MODAL -->
+<div id="sellModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card max-w-lg w-full p-6 card-shadow">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+            <h3 class="text-lg font-extrabold">Jual Mobil Anda di AeroDrive</h3>
+            <button type="button" onclick="closeSellModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800">✕</button>
+        </div>
+        {% if not current_user %}
+        <p class="text-xs text-slate-400 mb-4">Silakan login terlebih dahulu untuk menayangkan mobil di bursa jual-beli.</p>
+        <a href="{{ url_for('auth_page') }}" class="block text-center py-3 rounded-xl bg-buyPurple text-white font-bold text-xs">Masuk / Daftar Sekarang</a>
+        {% else %}
+        <form onsubmit="submitSellVehicle(event)" class="space-y-3 text-xs">
+            <div class="grid grid-cols-2 gap-3">
+                <input id="sellBrand" required placeholder="Merek (cth: BMW)" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                <input id="sellYear" type="number" value="2026" required class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+            </div>
+            <input id="sellName" required placeholder="Nama Model (cth: BMW M4 Competition)" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+            <div class="grid grid-cols-2 gap-3">
+                <input id="sellPrice" type="number" required placeholder="Harga OTR (Rp)" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                <input id="sellTags" value="EV,Automatic,Sunroof" required class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+                <input id="sellHp" type="number" value="510" placeholder="HP" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                <input id="sellAccel" type="number" step="0.1" value="3.5" placeholder="0-100s" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                <input id="sellRange" type="number" value="550" placeholder="Range km" class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+                <input id="sellColorName" value="Cyber Purple Metallic" required class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                <div class="flex gap-2">
+                    <input id="sellColorHex" type="color" value="#7C3AED" class="h-9 w-11 rounded-lg" />
+                    <input id="sellInterior" value="Carbon Alcantara" required class="flex-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+                </div>
+            </div>
+            <input id="sellImage" placeholder="URL Foto Mobil (Opsional)" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-buyPurple hover:bg-purple-600 text-white font-extrabold purple-glow">Tayangkan Mobil</button>
+        </form>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const ALL_VEHICLES = {{ (vehicles or []) | tojson | safe }};
+    const IS_LOGGED_IN = {{ 'true' if current_user else 'false' }};
+    let favoriteSet = new Set({{ (favorite_ids or []) | tojson | safe }});
+
+    // State Smart Mobility Hub (dideklarasikan di atas agar aman dipakai semua modul)
+    let activeVoucherCode = localStorage.getItem('aerodrive_voucher') || '';
+    let activeDateRange = null;
+    let activeAvailabilityMap = null;
+    let maxMonthlyBudgetJuta = 150;
+    let activeSmartMatchIds = null;
+    let savedTradeInPreset = null;
+    let lastQuickTradeInVal = 250000000;
+
+    const BUYER_EXT_COLORS = [
+        { name: 'Cyber Purple Metallic', hex: '#7C3AED' },
+        { name: 'Electric Cyan Pearl', hex: '#06B6D4' },
+        { name: 'Glacier Pearl White', hex: '#F1F5F9' },
+        { name: 'Obsidian Stealth Black', hex: '#1E293B' },
+        { name: 'Hyper Crimson Laser', hex: '#E11D48' }
+    ];
+    const BUYER_INT_TRIMS = [
+        { name: 'Alcantara Carbon & Cyber Stitch', accent: '#7C3AED' },
+        { name: 'Arctic White Nappa Leather', accent: '#E2E8F0' },
+        { name: 'Obsidian Black & Cyan Piping', accent: '#06B6D4' }
+    ];
+
+    // ---------- 1. ENGINE MOBIL 3D (.GLB LOKAL + STUDIO FALLBACK + GANTI WARNA) ----------
+    function createSculptedCarRig(mountId, initialHex, autoSpin) {
+        const mount = document.getElementById(mountId);
+        if (!mount || typeof THREE === 'undefined') return null;
+
+        const w = mount.clientWidth || 540;
+        const h = mount.clientHeight || 290;
+
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
+        camera.position.set(4.55, 1.55, 4.95);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(w, h);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.22;
+
+        mount.innerHTML = '';
+        mount.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.enableZoom = false;
+        controls.enablePan = false;
+        controls.minPolarAngle = Math.PI * 0.28;
+        controls.maxPolarAngle = Math.PI * 0.48;
+        controls.autoRotate = autoSpin;
+        controls.autoRotateSpeed = 1.6;
+        controls.target.set(0, 0.52, 0);
+
+        scene.add(new THREE.HemisphereLight(0xffffff, 0x334155, 0.95));
+
+        const keyLight = new THREE.DirectionalLight(0xffffff, 1.55);
+        keyLight.position.set(5, 9, 6);
+        keyLight.castShadow = true;
+        keyLight.shadow.mapSize.set(1024, 1024);
+        scene.add(keyLight);
+
+        const fillLight = new THREE.DirectionalLight(0xe0f2fe, 0.75);
+        fillLight.position.set(-6, 5, -4);
+        scene.add(fillLight);
+
+        const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
+        rimLight.position.set(0, 4, -7);
+        scene.add(rimLight);
+
+        const shadowFloor = new THREE.Mesh(
+            new THREE.PlaneGeometry(12, 12),
+            new THREE.ShadowMaterial({ opacity: 0.34 })
+        );
+        shadowFloor.rotation.x = -Math.PI / 2;
+        shadowFloor.position.y = 0;
+        shadowFloor.receiveShadow = true;
+        scene.add(shadowFloor);
+
+        const paintMat = new THREE.MeshPhysicalMaterial({
+            color: new THREE.Color(initialHex || '#7C3AED'),
+            metalness: 0.58,
+            roughness: 0.16,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.06
+        });
+
+        const glossBlackMat = new THREE.MeshStandardMaterial({ color: 0x0b0f19, metalness: 0.5, roughness: 0.25 });
+        const glassMat = new THREE.MeshPhysicalMaterial({
+            color: 0x0f172a,
+            metalness: 0.15,
+            roughness: 0.05,
+            transparent: true,
+            opacity: 0.82
+        });
+        const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.92, roughness: 0.12 });
+        const interiorAccentMat = new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.45 });
+
+        const carGroup = new THREE.Group();
+
+        const bodyShape = new THREE.Shape();
+        bodyShape.moveTo(-2.22, 0.26);
+        bodyShape.bezierCurveTo(-2.26, 0.44, -2.18, 0.58, -1.96, 0.64);
+        bodyShape.bezierCurveTo(-1.55, 0.73, -1.15, 0.77, -0.82, 0.80);
+        bodyShape.bezierCurveTo(-0.48, 1.08, -0.18, 1.24, 0.25, 1.24);
+        bodyShape.bezierCurveTo(0.75, 1.24, 1.15, 1.08, 1.52, 0.86);
+        bodyShape.bezierCurveTo(1.85, 0.84, 2.08, 0.80, 2.18, 0.68);
+        bodyShape.bezierCurveTo(2.23, 0.52, 2.20, 0.34, 2.12, 0.26);
+        bodyShape.lineTo(-2.22, 0.26);
+
+        const bodyGeo = new THREE.ExtrudeGeometry(bodyShape, {
+            depth: 1.66,
+            bevelEnabled: true,
+            bevelSegments: 6,
+            steps: 2,
+            bevelSize: 0.11,
+            bevelThickness: 0.12
+        });
+        bodyGeo.center();
+
+        const mainBody = new THREE.Mesh(bodyGeo, paintMat);
+        mainBody.position.y = 0.74;
+        mainBody.castShadow = true;
+        carGroup.add(mainBody);
+
+        const cabinShape = new THREE.Shape();
+        cabinShape.moveTo(-0.76, 0.81);
+        cabinShape.bezierCurveTo(-0.44, 1.06, -0.16, 1.20, 0.24, 1.20);
+        cabinShape.bezierCurveTo(0.70, 1.20, 1.08, 1.05, 1.44, 0.85);
+        cabinShape.lineTo(-0.76, 0.81);
+
+        const cabinGeo = new THREE.ExtrudeGeometry(cabinShape, {
+            depth: 1.46,
+            bevelEnabled: true,
+            bevelSegments: 4,
+            bevelSize: 0.06,
+            bevelThickness: 0.06
+        });
+        cabinGeo.center();
+        const cabinGlass = new THREE.Mesh(cabinGeo, glassMat);
+        cabinGlass.position.set(0.32, 1.01, 0);
+        carGroup.add(cabinGlass);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 1.44), paintMat);
+        roof.position.set(0.16, 1.23, 0);
+        carGroup.add(roof);
+
+        const seats = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.24, 1.22), interiorAccentMat);
+        seats.position.set(0.25, 0.85, 0);
+        carGroup.add(seats);
+
+        const frontGrille = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.21, 0.96), glossBlackMat);
+        frontGrille.position.set(-2.31, 0.47, 0);
+        carGroup.add(frontGrille);
+
+        const grilleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.23, 1.0), chromeMat);
+        grilleTrim.position.set(-2.30, 0.47, 0);
+        carGroup.add(grilleTrim);
+
+        const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(4.56, 0.07, 1.94), glossBlackMat);
+        lowerLip.position.y = 0.24;
+        carGroup.add(lowerLip);
+
+        [-0.98, 0.98].forEach(zPos => {
+            const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.11, 0.18), glossBlackMat);
+            mirror.position.set(-0.62, 0.86, zPos);
+            carGroup.add(mirror);
+        });
+
+        const headMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+        [-0.64, 0.64].forEach(zPos => {
+            const hl = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.34), headMat);
+            hl.position.set(-2.28, 0.56, zPos);
+            carGroup.add(hl);
+        });
+
+        const tailMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.08, 1.66), tailMat);
+        tailBar.position.set(2.26, 0.68, 0);
+        carGroup.add(tailBar);
+
+        const tireGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.28, 36);
+        const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.78 });
+        const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.295, 24);
+        const spokeGeo = new THREE.BoxGeometry(0.035, 0.48, 0.31);
+        const caliperMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, metalness: 0.6, roughness: 0.3 });
+
+        [[-1.38, 0.88], [-1.38, -0.88], [1.38, 0.88], [1.38, -0.88]].forEach(([x, z]) => {
+            const wGrp = new THREE.Group();
+            const tire = new THREE.Mesh(tireGeo, tireMat);
+            tire.rotation.x = Math.PI / 2;
+            tire.castShadow = true;
+
+            const rim = new THREE.Mesh(rimGeo, glossBlackMat);
+            rim.rotation.x = Math.PI / 2;
+
+            wGrp.add(tire, rim);
+
+            for (let i = 0; i < 5; i++) {
+                const sp = new THREE.Mesh(spokeGeo, chromeMat);
+                sp.rotation.z = (i * Math.PI) / 5;
+                wGrp.add(sp);
+            }
+
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.32, 16), caliperMat);
+            cap.rotation.x = Math.PI / 2;
+            wGrp.add(cap);
+
+            wGrp.position.set(x, 0.38, z);
+            carGroup.add(wGrp);
+        });
+
+        scene.add(carGroup);
+
+        // Loader GLB Lokal dengan dukungan Draco + Auto-Scale + Smart Paint Detection
+        const gltfLoader = new THREE.GLTFLoader();
+        if (typeof THREE.DRACOLoader !== 'undefined') {
+            const dracoLoader = new THREE.DRACOLoader();
+            dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/gltf/');
+            gltfLoader.setDRACOLoader(dracoLoader);
+        }
+
+        const modelCache = {};
+        let activeGlbEntry = null;
+        let currentModelUrl = '';
+        let currentHex = initialHex || '#7C3AED';
+        let loadToken = 0;
+
+        function extractPaintMaterials(root) {
+            const namedMats = [];
+            const fallbackCandidates = [];
+            const skipPattern = /(glass|window|windshield|tire|tyre|wheel|rim|rubber|brake|caliper|disc|interior|seat|dash|steering|light|lamp|led|mirror|chrome|grille|grill|logo|badge|emblem|plate|exhaust|bottom|under|floor|carbon|plastic|black|dark|shadow)/i;
+            const paintPattern = /(body|paint|carpaint|car_paint|exterior|chassis|hood|bonnet|door|fender|bumper|roof|coat|primary|shell|main|red|blue|white|silver)/i;
+
+            root.traverse(obj => {
+                if (!obj.isMesh || !obj.material) return;
+                obj.castShadow = true;
+                obj.receiveShadow = true;
+
+                if (Array.isArray(obj.material)) {
+                    obj.material = obj.material.map(m => m.clone());
+                } else {
+                    obj.material = obj.material.clone();
+                }
+
+                const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+                const meshName = obj.name || '';
+                const box = new THREE.Box3().setFromObject(obj);
+                const size = new THREE.Vector3();
+                box.getSize(size);
+                const vol = size.x * size.y * size.z;
+
+                mats.forEach(mat => {
+                    const matName = mat.name || '';
+                    const combined = `${meshName} ${matName}`;
+                    if (mat.transparent && mat.opacity < 0.95) return;
+                    if (skipPattern.test(combined)) return;
+
+                    if (paintPattern.test(combined)) {
+                        namedMats.push(mat);
+                    } else if (mat.color) {
+                        fallbackCandidates.push({ mat, vol });
+                    }
+                });
+            });
+
+            if (namedMats.length > 0) return Array.from(new Set(namedMats));
+            fallbackCandidates.sort((a, b) => b.vol - a.vol);
+            return fallbackCandidates.length > 0 ? [fallbackCandidates[0].mat] : [];
+        }
+
+        function tintActiveModel(hex, accentHex) {
+            currentHex = hex;
+            paintMat.color.set(hex);
+            if (accentHex) interiorAccentMat.color.set(accentHex);
+
+            if (activeGlbEntry && activeGlbEntry.paintMats.length > 0) {
+                activeGlbEntry.paintMats.forEach(mat => {
+                    if (mat.color) mat.color.set(hex);
+                    if ('metalness' in mat) mat.metalness = Math.max(mat.metalness || 0, 0.45);
+                    if ('roughness' in mat) mat.roughness = Math.min(mat.roughness || 0.3, 0.28);
+                    mat.needsUpdate = true;
+                });
+            }
+        }
+
+        function setModel(url, hex, accentHex) {
+            const cleanUrl = (url || '').trim();
+            currentHex = hex || currentHex;
+
+            if (cleanUrl === currentModelUrl) {
+                tintActiveModel(currentHex, accentHex);
+                return;
+            }
+            currentModelUrl = cleanUrl;
+            const myToken = ++loadToken;
+
+            if (activeGlbEntry) {
+                scene.remove(activeGlbEntry.root);
+                activeGlbEntry = null;
+            }
+
+            if (!cleanUrl) {
+                carGroup.visible = true;
+                tintActiveModel(currentHex, accentHex);
+                return;
+            }
+
+            if (modelCache[cleanUrl]) {
+                carGroup.visible = false;
+                activeGlbEntry = modelCache[cleanUrl];
+                scene.add(activeGlbEntry.root);
+                tintActiveModel(currentHex, accentHex);
+                return;
+            }
+
+            carGroup.visible = true;
+            tintActiveModel(currentHex, accentHex);
+
+            gltfLoader.load(
+                cleanUrl,
+                (gltf) => {
+                    const root = gltf.scene;
+                    const box = new THREE.Box3().setFromObject(root);
+                    const size = new THREE.Vector3();
+                    box.getSize(size);
+
+                    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+                    const scale = 4.4 / maxDim;
+                    root.scale.setScalar(scale);
+
+                    const scaledBox = new THREE.Box3().setFromObject(root);
+                    const scaledCenter = new THREE.Vector3();
+                    scaledBox.getCenter(scaledCenter);
+                    root.position.x -= scaledCenter.x;
+                    root.position.z -= scaledCenter.z;
+                    root.position.y -= scaledBox.min.y;
+
+                    const paintMats = extractPaintMaterials(root);
+                    const entry = { root, paintMats };
+                    modelCache[cleanUrl] = entry;
+
+                    if (myToken !== loadToken) return;
+                    carGroup.visible = false;
+                    activeGlbEntry = entry;
+                    scene.add(root);
+                    tintActiveModel(currentHex, accentHex);
+                },
+                undefined,
+                (err) => {
+                    console.warn('Gagal memuat .glb, memakai model 3D studio bawaan:', cleanUrl, err);
+                    carGroup.visible = true;
+                }
+            );
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        const ro = new ResizeObserver(() => {
+            const nw = mount.clientWidth;
+            const nh = mount.clientHeight;
+            if (nw > 0 && nh > 0) {
+                camera.aspect = nw / nh;
+                camera.updateProjectionMatrix();
+                renderer.setSize(nw, nh);
+            }
+        });
+        ro.observe(mount);
+
+        return {
+            setColor: tintActiveModel,
+            setModel,
+            resize() {
+                const nw = mount.clientWidth;
+                const nh = mount.clientHeight;
+                if (nw > 0 && nh > 0) {
+                    camera.aspect = nw / nh;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(nw, nh);
+                }
+            }
+        };
+    }
+
+    const heroRig3D = createSculptedCarRig('heroThreeMount', ALL_VEHICLES[0] ? ALL_VEHICLES[0].stock_color_hex : '#7C3AED', true);
+    let modalRig3D = null;
+
+    // ---------- 2. HERO SHOWCASE STATE ----------
+    let heroIndex = 0;
+    let heroCustomHex = null;
+
+    function heroCar() { return ALL_VEHICLES[heroIndex] || ALL_VEHICLES[0]; }
+
+    function renderHero() {
+        if (!ALL_VEHICLES.length) return;
+        const car = heroCar();
+        const isRent = car.listing_type === 'rent';
+        const displayHex = (!isRent && heroCustomHex) ? heroCustomHex : car.stock_color_hex;
+
+        const badge = document.getElementById('heroBadge');
+        badge.textContent = isRent ? 'Rental Harian • Unit Fisik' : 'Showroom • Beli Mobil';
+        badge.className = `px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase ${
+            isRent ? 'bg-rentalCyan text-slate-950' : 'bg-buyPurple text-white'
+        }`;
+
+        document.getElementById('heroMeta').textContent = `${car.brand.toUpperCase()} • ${car.year} • ${car.drivetrain}`;
+        document.getElementById('heroStatus').textContent = `● ${car.status}`;
+        document.getElementById('heroName').textContent = car.name;
+        document.getElementById('heroColorPolicy').textContent = isRent
+            ? `Unit siap jalan dengan warna stok terkunci (${car.stock_color_name}). Geser mobil untuk memutar dan cek setiap sisi.`
+            : `Bebas kustomisasi kombinasi warna eksterior & interior. Klik warna di bawah atau geser mobil untuk memutar.`;
+
+        document.getElementById('heroHp').textContent = `${car.horsepower} HP`;
+        document.getElementById('heroAccel').textContent = `${car.zero_to_hundred} s`;
+        document.getElementById('heroRange').textContent = `${car.range_km} km`;
+
+        document.getElementById('heroPriceLabel').textContent = isRent ? 'Tarif Sewa Harian' : 'Harga OTR Resmi';
+        const priceEl = document.getElementById('heroPrice');
+        priceEl.className = `text-2xl sm:text-3xl font-extrabold font-mono ${isRent ? 'text-rentalCyan' : 'text-buyPurple dark:text-purple-400'}`;
+        priceEl.innerHTML = `Rp ${Number(car.price).toLocaleString('id-ID')}${isRent ? '<span class="text-sm font-normal text-slate-400"> /hari</span>' : ''}`;
+
+        const btn = document.getElementById('heroPrimaryBtn');
+        btn.className = `w-full py-3.5 rounded-xl text-sm font-extrabold transition flex items-center justify-center gap-2 ${
+            isRent ? 'bg-rentalCyan hover:bg-cyan-400 text-slate-950 cyan-glow' : 'bg-buyPurple hover:bg-purple-600 text-white purple-glow'
+        }`;
+        btn.textContent = isRent ? 'Booking Unit Ini Sekarang →' : 'Kustom Warna & Beli →';
+
+        document.getElementById('heroDots').innerHTML = ALL_VEHICLES.map((v, i) => `
+            <button type="button" onclick="setHeroIndex(${i})" title="${v.name}" class="h-2 rounded-full transition-all ${
+                i === heroIndex ? 'w-7 bg-rentalCyan' : 'w-2 bg-slate-400/50 hover:bg-slate-400'
+            }"></button>
+        `).join('');
+
+        const swBox = document.getElementById('heroQuickSwatches');
+        if (isRent) {
+            swBox.innerHTML = `
+                <div class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 dark:bg-slate-800/85 border border-slate-200 dark:border-slate-700 text-[11px] font-mono">
+                    <span class="w-3 h-3 rounded-full border border-slate-400" style="background:${car.stock_color_hex}"></span>
+                    <span>🔒 ${car.stock_color_name}</span>
+                </div>
+            `;
+        } else {
+            const palette = [
+                { name: car.stock_color_name, hex: car.stock_color_hex },
+                ...BUYER_EXT_COLORS.filter(c => c.hex.toLowerCase() !== car.stock_color_hex.toLowerCase())
+            ].slice(0, 5);
+            swBox.innerHTML = palette.map(c => `
+                <button type="button" onclick="setHeroPreviewColor('${c.hex}')" title="${c.name}"
+                    class="w-6 h-6 rounded-full border-2 transition transform hover:scale-110 ${
+                        displayHex.toLowerCase() === c.hex.toLowerCase() ? 'border-buyPurple ring-2 ring-buyPurple/40 scale-110' : 'border-white/80 dark:border-slate-600'
+                    }" style="background:${c.hex}"></button>
+            `).join('');
+        }
+
+        if (heroRig3D) heroRig3D.setModel(car.model_url, displayHex, isRent ? '#06B6D4' : '#7C3AED');
+    }
+
+    function setHeroIndex(i) {
+        heroIndex = (i + ALL_VEHICLES.length) % ALL_VEHICLES.length;
+        heroCustomHex = null;
+        renderHero();
+    }
+    function stepHeroCar(delta) { setHeroIndex(heroIndex + delta); }
+    function selectHeroById(id) {
+        const idx = ALL_VEHICLES.findIndex(v => v.id === id);
+        if (idx > -1) {
+            setHeroIndex(idx);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+    }
+    function setHeroPreviewColor(hex) {
+        heroCustomHex = hex;
+        renderHero();
+    }
+    function openHeroVehicleModal() {
+        openVehicleStudio(heroCar(), heroCustomHex);
+    }
+
+    renderHero();
+
+    // ---------- 3. FILTER TERPADU, FAVORIT & SMART SORT ----------
+    let currentMode = 'all';
+
+    function setServiceMode(mode) {
+        currentMode = mode;
+        const baseCls = "px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition";
+        ['tabAll', 'tabRent', 'tabBuy', 'tabFav'].forEach(id => document.getElementById(id).className = baseCls);
+
+        if (mode === 'all') document.getElementById('tabAll').className = "px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 whitespace-nowrap transition";
+        if (mode === 'rent') document.getElementById('tabRent').className = "px-4 py-2 rounded-xl text-xs font-bold bg-rentalCyan text-slate-950 cyan-glow whitespace-nowrap transition";
+        if (mode === 'buy') document.getElementById('tabBuy').className = "px-4 py-2 rounded-xl text-xs font-bold bg-buyPurple text-white purple-glow whitespace-nowrap transition";
+        if (mode === 'fav') document.getElementById('tabFav').className = "px-4 py-2 rounded-xl text-xs font-bold bg-rose-500 text-white whitespace-nowrap transition";
+        filterVehicles();
+    }
+
+    function quickTag(t) { document.getElementById('searchInput').value = t; filterVehicles(); }
+
+    function estimateMonthlyCreditJuta(otrPrice) {
+        const net = Math.max(0, otrPrice - (activeVoucherCode === 'BUYPRO50' ? 50000000 : 0));
+        const loan = net * 0.75; // DP 25%
+        const totalWithInterest = loan * (1 + 0.049 * 3); // 36 bulan @ 4.9%
+        return (totalWithInterest / 36) / 1000000;
+    }
+
+    function filterVehicles() {
+        const q = document.getElementById('searchInput').value.trim().toLowerCase();
+        document.querySelectorAll('.vehicle-card').forEach(card => {
+            const id = parseInt(card.dataset.id, 10);
+            const type = card.dataset.type;
+            const price = Number(card.dataset.price);
+            const dynBadge = document.getElementById(`cardDynamicBadge-${id}`);
+
+            let ok = (currentMode === 'all' || (currentMode === 'fav' ? favoriteSet.has(id) : type === currentMode));
+            if (q && !card.dataset.search.includes(q)) ok = false;
+
+            if (activeSmartMatchIds && !activeSmartMatchIds.has(id)) ok = false;
+
+            if (dynBadge) dynBadge.classList.add('hidden');
+            card.classList.remove('ring-2', 'ring-rentalCyan', 'ring-buyPurple');
+
+            if (activeAvailabilityMap && type === 'rent') {
+                const info = activeAvailabilityMap[String(id)];
+                if (info) {
+                    if (!info.available) ok = false;
+                    else if (dynBadge) {
+                        dynBadge.textContent = `✓ Ready (${info.total_days} Hr) • Est. Rp ${Number(info.grand_total).toLocaleString('id-ID')}`;
+                        dynBadge.className = 'mb-2.5 text-[11px] font-mono font-bold px-2.5 py-1.5 rounded-xl border bg-emerald-500/10 border-emerald-500/30 text-emerald-500';
+                    }
+                }
+            }
+
+            if (maxMonthlyBudgetJuta < 150 && type === 'buy') {
+                const estM = estimateMonthlyCreditJuta(price);
+                if (estM > maxMonthlyBudgetJuta) ok = false;
+                else if (dynBadge) {
+                    dynBadge.textContent = `✓ Masuk Budget • Est. Rp ${estM.toFixed(1)} jt/bln (36x)`;
+                    dynBadge.className = 'mb-2.5 text-[11px] font-mono font-bold px-2.5 py-1.5 rounded-xl border bg-buyPurple/10 border-buyPurple/30 text-buyPurple dark:text-purple-300';
+                }
+            }
+
+            if (activeSmartMatchIds && activeSmartMatchIds.has(id)) {
+                card.classList.add('ring-2', type === 'rent' ? 'ring-rentalCyan' : 'ring-buyPurple');
+                if (dynBadge && dynBadge.classList.contains('hidden')) {
+                    dynBadge.textContent = '✨ Cocok dengan Skenario Pilihan Anda';
+                    dynBadge.className = 'mb-2.5 text-[11px] font-mono font-bold px-2.5 py-1.5 rounded-xl border bg-rentalCyan/10 border-rentalCyan/30 text-rentalCyan';
+                }
+            }
+
+            card.style.display = ok ? 'flex' : 'none';
+        });
+    }
+
+    function sortVehicles() {
+        const sortBy = document.getElementById('sortSelect').value;
+        const grid = document.getElementById('vehicleGrid');
+        const cards = Array.from(grid.querySelectorAll('.vehicle-card'));
+        cards.sort((a, b) => {
+            if (sortBy === 'price_asc') return Number(a.dataset.price) - Number(b.dataset.price);
+            if (sortBy === 'price_desc') return Number(b.dataset.price) - Number(a.dataset.price);
+            if (sortBy === 'hp_desc') return Number(b.dataset.hp) - Number(a.dataset.hp);
+            if (sortBy === 'accel_asc') return Number(a.dataset.accel) - Number(b.dataset.accel);
+            return Number(b.dataset.id) - Number(a.dataset.id);
+        });
+        cards.forEach(c => grid.appendChild(c));
+    }
+
+    async function toggleFavorite(vehicleId) {
+        if (!IS_LOGGED_IN) {
+            if (favoriteSet.has(vehicleId)) favoriteSet.delete(vehicleId);
+            else favoriteSet.add(vehicleId);
+            updateFavButtonUI(vehicleId);
+            return;
+        }
+        const res = await fetch('/api/favorites/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ vehicle_id: vehicleId })
+        });
+        const data = await res.json();
+        if (data.success) {
+            if (data.favorited) favoriteSet.add(vehicleId);
+            else favoriteSet.delete(vehicleId);
+            updateFavButtonUI(vehicleId);
+        }
+    }
+
+    function updateFavButtonUI(vehicleId) {
+        const btn = document.getElementById(`favBtn-${vehicleId}`);
+        const active = favoriteSet.has(vehicleId);
+        if (btn) {
+            btn.className = active
+                ? 'w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center text-sm transition bg-rose-500 text-white border-rose-400'
+                : 'w-8 h-8 rounded-full backdrop-blur-md border flex items-center justify-center text-sm transition bg-slate-950/70 text-slate-200 border-white/20 hover:border-rose-400';
+        }
+        document.getElementById('favCounter').textContent = favoriteSet.size;
+        if (currentMode === 'fav') filterVehicles();
+    }
+
+    // ---------- 4. TEST DRIVE MODAL ----------
+    let testDriveVehicle = null;
+    function openTestDriveModal(car) {
+        testDriveVehicle = car;
+        document.getElementById('tdCarTitle').textContent = `${car.brand} ${car.name} (${car.year})`;
+        const fb = document.getElementById('tdFeedback');
+        if (fb) fb.classList.add('hidden');
+        const dtInput = document.getElementById('tdDate');
+        if (dtInput) {
+            const tomorrow = new Date();
+            tomorrow.setDate(tomorrow.getDate() + 1);
+            dtInput.value = tomorrow.toISOString().split('T')[0];
+        }
+        document.getElementById('testDriveModal').classList.remove('hidden');
+        document.getElementById('testDriveModal').classList.add('flex');
+    }
+    function closeTestDriveModal() {
+        document.getElementById('testDriveModal').classList.add('hidden');
+        document.getElementById('testDriveModal').classList.remove('flex');
+    }
+    async function submitTestDrive(e) {
+        e.preventDefault();
+        const res = await fetch('/api/test-drive', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                vehicle_id: testDriveVehicle.id,
+                visit_date: document.getElementById('tdDate').value,
+                time_slot: document.getElementById('tdTime').value,
+                location_type: document.getElementById('tdLocation').value,
+                phone: document.getElementById('tdPhone').value,
+                notes: document.getElementById('tdNotes').value
+            })
+        });
+        const data = await res.json();
+        const fb = document.getElementById('tdFeedback');
+        fb.textContent = data.message;
+        fb.className = data.success
+            ? 'p-2.5 rounded-xl font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+            : 'p-2.5 rounded-xl font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+        fb.classList.remove('hidden');
+        if (data.success) setTimeout(closeTestDriveModal, 1300);
+    }
+
+    // ---------- 5. COMPARE MATRIX ----------
+    let compareList = [];
+    function toggleCompare(car) {
+        const idx = compareList.findIndex(c => c.id === car.id);
+        const btn = document.getElementById(`cmpBtn-${car.id}`);
+        if (idx > -1) {
+            compareList.splice(idx, 1);
+            if (btn) { btn.classList.remove('bg-amber-400', 'text-slate-950'); btn.classList.add('bg-slate-950/70', 'text-slate-200'); }
+        } else {
+            if (compareList.length >= 3) { alert('Maksimal 3 mobil untuk dibandingkan.'); return; }
+            compareList.push(car);
+            if (btn) { btn.classList.remove('bg-slate-950/70', 'text-slate-200'); btn.classList.add('bg-amber-400', 'text-slate-950'); }
+        }
+        const dock = document.getElementById('compareDock');
+        dock.classList.toggle('hidden', compareList.length === 0);
+        dock.classList.toggle('flex', compareList.length > 0);
+        document.getElementById('compareChips').innerHTML = compareList.map(c => `<span class="text-xs bg-slate-800 px-2.5 py-1 rounded-lg">${c.name}</span>`).join('');
+    }
+    function clearCompare() {
+        compareList.forEach(c => {
+            const b = document.getElementById(`cmpBtn-${c.id}`);
+            if (b) { b.classList.remove('bg-amber-400', 'text-slate-950'); b.classList.add('bg-slate-950/70', 'text-slate-200'); }
+        });
+        compareList = [];
+        document.getElementById('compareDock').classList.add('hidden');
+    }
+    function openCompareModal() {
+        if (compareList.length < 2) { alert('Pilih minimal 2 mobil.'); return; }
+        const maxHp = Math.max(...compareList.map(c => c.horsepower));
+        const minAccel = Math.min(...compareList.map(c => c.zero_to_hundred));
+        const maxRange = Math.max(...compareList.map(c => c.range_km));
+        let html = `<table class="w-full text-xs text-left border-collapse"><thead><tr class="border-b border-slate-200 dark:border-slate-800"><th class="py-3 px-3 text-slate-400 font-mono">SPEC</th>`;
+        compareList.forEach(c => html += `<th class="py-3 px-3"><img src="${c.image_url}" class="w-full h-24 object-cover rounded-xl mb-2" /><div class="font-extrabold text-sm">${c.name}</div></th>`);
+        html += `</tr></thead><tbody class="divide-y divide-slate-200/70 dark:divide-slate-800 font-mono">`;
+        [
+            ['Harga', c => `Rp ${Number(c.price).toLocaleString('id-ID')}${c.listing_type === 'rent' ? '/hr' : ''}`, () => false],
+            ['Horsepower', c => `${c.horsepower} HP`, c => c.horsepower === maxHp],
+            ['0-100 km/h', c => `${c.zero_to_hundred} dtk`, c => c.zero_to_hundred === minAccel],
+            ['Range', c => `${c.range_km} km`, c => c.range_km === maxRange],
+            ['Drivetrain', c => c.drivetrain, () => false]
+        ].forEach(([lbl, fn, bestFn]) => {
+            html += `<tr><td class="py-3 px-3 text-slate-400 font-bold">${lbl}</td>`;
+            compareList.forEach(c => {
+                const best = bestFn(c);
+                html += `<td class="py-3 px-3 ${best ? 'text-emerald-400 font-extrabold bg-emerald-500/10' : ''}">${fn(c)} ${best ? '★' : ''}</td>`;
+            });
+            html += `</tr>`;
+        });
+        html += `</tbody></table>`;
+        document.getElementById('compareTableContainer').innerHTML = html;
+        document.getElementById('compareModal').classList.remove('hidden');
+        document.getElementById('compareModal').classList.add('flex');
+    }
+    function closeCompareModal() { document.getElementById('compareModal').classList.add('hidden'); }
+
+    // ---------- 6. STUDIO DETAIL & CHECKOUT MODAL ----------
+    let activeVehicle = null, rentalAvailable = true, paymentMode = 'cash';
+    let selectedExtColor = BUYER_EXT_COLORS[0], selectedIntTrim = BUYER_INT_TRIMS[0];
+
+    function switchModalView(mode) {
+        const isInt = mode === 'interactive';
+        document.getElementById('modalInteractiveWrap').classList.toggle('hidden', !isInt);
+        document.getElementById('modalPhotoWrap').classList.toggle('hidden', isInt);
+        document.getElementById('mvTabInteractive').className = isInt
+            ? 'px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition'
+            : 'px-3 py-1 rounded-lg text-slate-600 dark:text-slate-300 transition';
+        document.getElementById('mvTabPhoto').className = !isInt
+            ? 'px-3 py-1 rounded-lg bg-slate-900 text-white dark:bg-white dark:text-slate-900 transition'
+            : 'px-3 py-1 rounded-lg text-slate-600 dark:text-slate-300 transition';
+        if (isInt && modalRig3D) setTimeout(() => modalRig3D.resize(), 30);
+    }
+
+    function openVehicleStudio(vehicle, presetHex = null) {
+        activeVehicle = vehicle;
+        switchModalView('interactive');
+        document.getElementById('checkoutFeedback').classList.add('hidden');
+        document.getElementById('studioTitle').textContent = `${vehicle.brand} ${vehicle.name} (${vehicle.year})`;
+        document.getElementById('studioUnitCode').textContent = `${vehicle.unit_code} • ${vehicle.drivetrain}`;
+        document.getElementById('modalUnitPhoto').src = vehicle.image_url;
+        document.getElementById('specHp').textContent = `${vehicle.horsepower} HP`;
+        document.getElementById('specAccel').textContent = `${vehicle.zero_to_hundred} s`;
+        document.getElementById('specRange').textContent = `${vehicle.range_km} km`;
+
+        const isEV = vehicle.tags.toUpperCase().includes('EV');
+        document.getElementById('evSavingsBadge').textContent = isEV
+            ? 'Estimasi hemat energi EV: ±Rp 2.450.000/bln dibanding mobil bensin sekelas (1.500 km/bln)'
+            : 'Hybrid / Performance Engine • Efisiensi optimal dengan mode berkendara adaptif';
+
+        const badge = document.getElementById('studioBadge');
+        const rentPanel = document.getElementById('rentalEnginePanel');
+        const buyPanel = document.getElementById('buyerEnginePanel');
+        const btn = document.getElementById('confirmCheckoutBtn');
+
+        if (vehicle.listing_type === 'rent') {
+            badge.textContent = 'Rental Harian • Unit Spesifik';
+            badge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold uppercase bg-rentalCyan text-slate-950';
+            buyPanel.classList.add('hidden');
+            rentPanel.classList.remove('hidden');
+
+            selectedExtColor = { name: vehicle.stock_color_name, hex: vehicle.stock_color_hex };
+            selectedIntTrim = { name: vehicle.stock_interior, accent: '#06B6D4' };
+            document.getElementById('lockedColorBadge').textContent = vehicle.stock_color_name;
+            document.getElementById('lockedInteriorBadge').textContent = vehicle.stock_interior;
+
+            if (activeDateRange) {
+                document.getElementById('rentStartDate').value = activeDateRange.start_date;
+                document.getElementById('rentEndDate').value = activeDateRange.end_date;
+            } else {
+                const today = new Date();
+                const plus2 = new Date(); plus2.setDate(today.getDate() + 2);
+                document.getElementById('rentStartDate').value = today.toISOString().split('T')[0];
+                document.getElementById('rentEndDate').value = plus2.toISOString().split('T')[0];
+            }
+            document.querySelectorAll('.addon-cb').forEach(cb => cb.checked = false);
+
+            btn.className = 'w-full py-3 rounded-xl font-extrabold text-sm transition bg-rentalCyan hover:bg-cyan-400 text-slate-950 cyan-glow';
+            document.getElementById('confirmCheckoutText').textContent = 'Konfirmasi Sewa & Terbitkan QR Pass';
+            fetchRentalQuote();
+        } else {
+            badge.textContent = 'Beli Mobil • Konfigurator';
+            badge.className = 'px-3 py-1 rounded-full text-xs font-mono font-bold uppercase bg-buyPurple text-white';
+            rentPanel.classList.add('hidden');
+            buyPanel.classList.remove('hidden');
+
+            const initialHex = presetHex || vehicle.stock_color_hex;
+            const matchedColor = BUYER_EXT_COLORS.find(c => c.hex.toLowerCase() === initialHex.toLowerCase());
+            selectedExtColor = matchedColor || { name: vehicle.stock_color_name, hex: vehicle.stock_color_hex };
+            selectedIntTrim = BUYER_INT_TRIMS[0];
+            rentalAvailable = true;
+
+            if (savedTradeInPreset) {
+                document.getElementById('useTradeInToggle').checked = true;
+                document.getElementById('tradeInFields').classList.remove('hidden');
+                document.getElementById('tradeSegment').value = savedTradeInPreset.segment;
+                document.getElementById('tradeYear').value = savedTradeInPreset.year;
+                document.getElementById('tradeKm').value = savedTradeInPreset.km;
+                document.getElementById('tradeCondition').value = savedTradeInPreset.condition;
+            }
+
+            switchBuyerTab('color');
+            renderBuyerSwatches();
+            renderBuyerTrims();
+            simulateFinance();
+
+            btn.className = 'w-full py-3 rounded-xl font-extrabold text-sm transition bg-buyPurple hover:bg-purple-600 text-white purple-glow';
+            document.getElementById('confirmCheckoutText').textContent = 'Beli Mobil & Terbitkan E-Contract';
+        }
+
+        const modal = document.getElementById('studioModal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        if (!modalRig3D) {
+            modalRig3D = createSculptedCarRig('modalThreeMount', selectedExtColor.hex, true);
+        }
+        applyModalColor();
+        if (modalRig3D) setTimeout(() => modalRig3D.resize(), 40);
+    }
+
+    function applyModalColor() {
+        document.getElementById('activeColorLabel').textContent = selectedExtColor.name;
+        if (modalRig3D && activeVehicle) {
+            modalRig3D.setModel(activeVehicle.model_url, selectedExtColor.hex, selectedIntTrim.accent);
+        }
+    }
+
+    function closeStudioModal() {
+        document.getElementById('studioModal').classList.add('hidden');
+        document.getElementById('studioModal').classList.remove('flex');
+    }
+
+    async function fetchRentalQuote() {
+        if (!activeVehicle || activeVehicle.listing_type !== 'rent') return;
+        const addons = Array.from(document.querySelectorAll('.addon-cb:checked')).map(c => c.value);
+        const res = await fetch('/api/rental/quote', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                vehicle_id: activeVehicle.id,
+                start_date: document.getElementById('rentStartDate').value,
+                end_date: document.getElementById('rentEndDate').value,
+                addons,
+                voucher_code: activeVoucherCode
+            })
+        });
+        const q = await res.json();
+        const box = document.getElementById('availabilityStatusBox');
+        const bd = document.getElementById('rentalPriceBreakdown');
+        if (!q.success) {
+            rentalAvailable = false;
+            box.className = 'p-3 rounded-xl text-xs font-semibold border bg-rose-500/15 text-rose-400 border-rose-500/30';
+            box.textContent = q.message;
+            bd.innerHTML = '';
+            return;
+        }
+        rentalAvailable = q.available;
+        box.className = q.available
+            ? 'p-3 rounded-xl text-xs font-semibold border bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+            : 'p-3 rounded-xl text-xs font-semibold border bg-rose-500/15 text-rose-400 border-rose-500/30';
+        box.textContent = q.available
+            ? `✅ Unit Tersedia (${q.total_days} Hari) — Tidak ada bentrok jadwal.`
+            : `⛔ Jadwal Bentrok! Sudah dipesan (${q.conflicts[0].start_date} s/d ${q.conflicts[0].end_date}).`;
+
+        bd.innerHTML = `
+            <div class="flex justify-between"><span>Tarif Dasar (${q.total_days} Hr)</span><span>Rp ${q.base_subtotal.toLocaleString('id-ID')}</span></div>
+            ${q.weekend_days > 0 ? `<div class="flex justify-between text-amber-400"><span>Weekend Surge (+15%)</span><span>+Rp ${q.weekend_surge.toLocaleString('id-ID')}</span></div>` : ''}
+            ${q.discount_pct > 0 ? `<div class="flex justify-between text-emerald-400"><span>Diskon Multi-Hari (-${q.discount_pct}%)</span><span>-Rp ${q.discount_amount.toLocaleString('id-ID')}</span></div>` : ''}
+            ${q.addons_total > 0 ? `<div class="flex justify-between text-rentalCyan"><span>Add-Ons</span><span>+Rp ${q.addons_total.toLocaleString('id-ID')}</span></div>` : ''}
+            ${q.voucher_discount > 0 ? `<div class="flex justify-between text-emerald-400"><span>Voucher (${q.voucher_code})</span><span>-Rp ${q.voucher_discount.toLocaleString('id-ID')}</span></div>` : ''}
+            <div class="pt-2 mt-1 border-t border-slate-300 dark:border-slate-700 flex justify-between text-sm font-extrabold">
+                <span>TOTAL SEWA</span><span class="text-rentalCyan">Rp ${q.grand_total.toLocaleString('id-ID')}</span>
+            </div>
+        `;
+    }
+
+    function switchBuyerTab(tab) {
+        const isCol = tab === 'color';
+        document.getElementById('buyerSubColor').classList.toggle('hidden', !isCol);
+        document.getElementById('buyerSubFinance').classList.toggle('hidden', isCol);
+        document.getElementById('buyerTabColor').className = isCol ? 'py-2 rounded-lg text-xs font-bold bg-buyPurple text-white' : 'py-2 rounded-lg text-xs font-bold text-slate-500';
+        document.getElementById('buyerTabFinance').className = !isCol ? 'py-2 rounded-lg text-xs font-bold bg-buyPurple text-white' : 'py-2 rounded-lg text-xs font-bold text-slate-500';
+        if (!isCol) simulateFinance();
+    }
+    function setPaymentMode(mode) {
+        paymentMode = mode;
+        const cr = mode === 'credit';
+        document.getElementById('creditControls').classList.toggle('hidden', !cr);
+        document.getElementById('payCashBtn').className = !cr ? 'flex-1 py-2 rounded-xl font-bold border border-buyPurple bg-buyPurple/15 text-buyPurple dark:text-purple-300' : 'flex-1 py-2 rounded-xl font-bold border border-slate-200 dark:border-slate-700 text-slate-500';
+        document.getElementById('payCreditBtn').className = cr ? 'flex-1 py-2 rounded-xl font-bold border border-buyPurple bg-buyPurple/15 text-buyPurple dark:text-purple-300' : 'flex-1 py-2 rounded-xl font-bold border border-slate-200 dark:border-slate-700 text-slate-500';
+        simulateFinance();
+    }
+    function toggleTradeInFields() {
+        document.getElementById('tradeInFields').classList.toggle('hidden', !document.getElementById('useTradeInToggle').checked);
+        simulateFinance();
+    }
+    async function simulateFinance() {
+        if (!activeVehicle || activeVehicle.listing_type !== 'buy') return;
+        const dpPct = document.getElementById('dpSlider').value;
+        document.getElementById('dpLabel').textContent = `${dpPct}%`;
+        const res = await fetch('/api/finance/simulate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                otr_price: activeVehicle.price, dp_percent: dpPct,
+                tenor_months: document.getElementById('tenorSelect').value,
+                use_trade_in: document.getElementById('useTradeInToggle').checked,
+                trade_segment: document.getElementById('tradeSegment').value,
+                trade_year: document.getElementById('tradeYear').value,
+                trade_km: document.getElementById('tradeKm').value,
+                trade_condition: document.getElementById('tradeCondition').value,
+                voucher_code: activeVoucherCode
+            })
+        });
+        const f = await res.json();
+        document.getElementById('financeSummaryBox').innerHTML = `
+            <div class="flex justify-between text-slate-400"><span>Harga OTR</span><span>Rp ${f.otr_price.toLocaleString('id-ID')}</span></div>
+            ${f.trade_in_value > 0 ? `<div class="flex justify-between text-emerald-400"><span>Trade-In</span><span>-Rp ${f.trade_in_value.toLocaleString('id-ID')}</span></div>` : ''}
+            ${f.voucher_discount > 0 ? `<div class="flex justify-between text-emerald-400"><span>Voucher (${f.voucher_code})</span><span>-Rp ${f.voucher_discount.toLocaleString('id-ID')}</span></div>` : ''}
+            <div class="flex justify-between font-bold text-white border-t border-slate-700 pt-1"><span>Harga Bersih</span><span>Rp ${f.net_price.toLocaleString('id-ID')}</span></div>
+            ${paymentMode === 'credit' ? `<div class="flex justify-between text-purple-400 font-extrabold"><span>Cicilan (${f.tenor_months}x)</span><span>Rp ${f.monthly_installment.toLocaleString('id-ID')}/bln</span></div>` : ''}
+        `;
+    }
+    function renderBuyerSwatches() {
+        const box = document.getElementById('extColorSwatches');
+        box.innerHTML = '';
+        const palette = [{ name: activeVehicle.stock_color_name, hex: activeVehicle.stock_color_hex }, ...BUYER_EXT_COLORS.filter(c => c.hex.toLowerCase() !== activeVehicle.stock_color_hex.toLowerCase())].slice(0, 5);
+        palette.forEach(c => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.style.backgroundColor = c.hex;
+            b.className = `h-10 rounded-xl border-2 transition ${c.name === selectedExtColor.name ? 'border-buyPurple ring-2 ring-buyPurple/50 scale-105' : 'border-slate-300 dark:border-slate-700'}`;
+            b.onclick = () => { selectedExtColor = c; renderBuyerSwatches(); applyModalColor(); };
+            box.appendChild(b);
+        });
+        document.getElementById('chosenExtName').textContent = selectedExtColor.name;
+    }
+    function renderBuyerTrims() {
+        const box = document.getElementById('intTrimOptions');
+        box.innerHTML = '';
+        BUYER_INT_TRIMS.forEach(t => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = `px-3 py-2 rounded-xl border text-left text-xs font-semibold flex justify-between items-center ${t.name === selectedIntTrim.name ? 'border-buyPurple bg-buyPurple/15 text-buyPurple dark:text-purple-300' : 'border-slate-200 dark:border-slate-800'}`;
+            b.innerHTML = `<span>${t.name}</span><span class="w-3 h-3 rounded-full" style="background:${t.accent}"></span>`;
+            b.onclick = () => { selectedIntTrim = t; renderBuyerTrims(); applyModalColor(); };
+            box.appendChild(b);
+        });
+    }
+
+    async function submitCheckout() {
+        const fb = document.getElementById('checkoutFeedback');
+        if (activeVehicle.listing_type === 'rent' && !rentalAvailable) {
+            fb.textContent = 'Jadwal bentrok! Pilih rentang tanggal lain.';
+            fb.className = 'text-xs font-semibold p-3 rounded-xl mb-3 bg-rose-500/15 text-rose-400 border border-rose-500/30';
+            fb.classList.remove('hidden');
+            return;
+        }
+        const res = await fetch('/api/checkout', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                vehicle_id: activeVehicle.id,
+                customer_name: document.getElementById('customerNameInput').value.trim(),
+                ext_color_name: selectedExtColor.name,
+                ext_color_hex: selectedExtColor.hex,
+                int_trim: selectedIntTrim.name,
+                start_date: document.getElementById('rentStartDate').value,
+                end_date: document.getElementById('rentEndDate').value,
+                addons: Array.from(document.querySelectorAll('.addon-cb:checked')).map(c => c.value),
+                payment_mode: paymentMode,
+                dp_percent: document.getElementById('dpSlider').value,
+                tenor_months: document.getElementById('tenorSelect').value,
+                use_trade_in: document.getElementById('useTradeInToggle').checked,
+                trade_segment: document.getElementById('tradeSegment').value,
+                trade_year: document.getElementById('tradeYear').value,
+                trade_km: document.getElementById('tradeKm').value,
+                trade_condition: document.getElementById('tradeCondition').value,
+                voucher_code: activeVoucherCode
+            })
+        });
+        const data = await res.json();
+        if (!data.success) {
+            fb.innerHTML = data.require_login
+                ? `${data.message} <a href="/auth" class="underline font-bold">Login sekarang →</a>`
+                : (data.require_kyc ? `${data.message} <a href="/garage" class="underline font-bold">Ke Garasi Saya →</a>` : data.message);
+            fb.className = 'text-xs font-semibold p-3 rounded-xl mb-3 bg-rose-500/15 text-rose-400 border border-rose-500/30';
+            fb.classList.remove('hidden');
+            return;
+        }
+        closeStudioModal();
+        openEContractModal(data.contract, true);
+    }
+
+    function openSellModal() { document.getElementById('sellModal').classList.remove('hidden'); document.getElementById('sellModal').classList.add('flex'); }
+    function closeSellModal() { document.getElementById('sellModal').classList.add('hidden'); }
+    async function submitSellVehicle(e) {
+        e.preventDefault();
+        const res = await fetch('/api/sell', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                brand: document.getElementById('sellBrand').value, year: document.getElementById('sellYear').value,
+                name: document.getElementById('sellName').value, price: document.getElementById('sellPrice').value,
+                tags: document.getElementById('sellTags').value, horsepower: document.getElementById('sellHp').value,
+                zero_to_hundred: document.getElementById('sellAccel').value, range_km: document.getElementById('sellRange').value,
+                stock_color_name: document.getElementById('sellColorName').value, stock_color_hex: document.getElementById('sellColorHex').value,
+                stock_interior: document.getElementById('sellInterior').value, image_url: document.getElementById('sellImage').value
+            })
+        });
+        if ((await res.json()).success) window.location.reload();
+    }
+
+    // ---------- 7. SMART MOBILITY HUB (5 FITUR INTERAKTIF) ----------
+    function switchHubTab(tabName) {
+        const tabs = ['finder', 'activity', 'tradein', 'matcher', 'promo'];
+        tabs.forEach(t => {
+            const panel = document.getElementById(`hubPanel-${t}`);
+            const btn = document.getElementById(`hubBtn-${t}`);
+            const isActive = t === tabName;
+            if (panel) panel.classList.toggle('hidden', !isActive);
+            if (btn) {
+                btn.className = isActive
+                    ? 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900 whitespace-nowrap transition'
+                    : 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 whitespace-nowrap transition';
+            }
+        });
+        if (tabName === 'tradein') runQuickTradeIn();
+    }
+
+    // --- FITUR 1A: CEK TANGGAL KOSONG RENTAL ---
+    (function initHubDates() {
+        const s = document.getElementById('hubStartDate');
+        const e = document.getElementById('hubEndDate');
+        if (!s || !e) return;
+        const today = new Date();
+        const plus2 = new Date(); plus2.setDate(today.getDate() + 2);
+        s.value = today.toISOString().split('T')[0];
+        e.value = plus2.toISOString().split('T')[0];
+    })();
+
+    async function runDateAvailabilityCheck() {
+        const start_date = document.getElementById('hubStartDate').value;
+        const end_date = document.getElementById('hubEndDate').value;
+        const statusEl = document.getElementById('hubDateStatus');
+
+        const res = await fetch('/api/availability/check', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ start_date, end_date, voucher_code: activeVoucherCode })
+        });
+        const data = await res.json();
+        if (!data.success) {
+            statusEl.textContent = `⚠ ${data.message}`;
+            statusEl.className = 'text-[11px] text-rose-400 mt-2 font-semibold';
+            return;
+        }
+
+        activeDateRange = { start_date, end_date };
+        activeAvailabilityMap = data.results;
+        document.getElementById('resetDateBtn').classList.remove('hidden');
+
+        const readyCount = Object.values(data.results).filter(r => r.available).length;
+        statusEl.textContent = `✅ Ditemukan ${readyCount} unit rental bebas bentrok untuk ${start_date} s/d ${end_date}.`;
+        statusEl.className = 'text-[11px] text-emerald-500 mt-2 font-semibold';
+
+        setServiceMode('rent');
+    }
+
+    function resetDateAvailability() {
+        activeDateRange = null;
+        activeAvailabilityMap = null;
+        document.getElementById('resetDateBtn').classList.add('hidden');
+        document.getElementById('hubDateStatus').textContent = 'Pilih tanggal sewa untuk langsung menyaring unit yang bebas bentrok & melihat estimasi tarif.';
+        document.getElementById('hubDateStatus').className = 'text-[11px] text-slate-500 dark:text-slate-400 mt-2';
+        filterVehicles();
+    }
+
+    // --- FITUR 1B: FILTER BUDGET / CICILAN BELI ---
+    function applyBudgetFilter() {
+        maxMonthlyBudgetJuta = Number(document.getElementById('hubBudgetSlider').value);
+        const lbl = document.getElementById('hubBudgetLabel');
+        const resetBtn = document.getElementById('resetBudgetBtn');
+
+        if (maxMonthlyBudgetJuta >= 150) {
+            lbl.textContent = 'Semua Budget';
+            resetBtn.classList.add('hidden');
+            filterVehicles();
+        } else {
+            lbl.textContent = `Maks. Rp ${maxMonthlyBudgetJuta} jt/bln`;
+            resetBtn.classList.remove('hidden');
+            setServiceMode('buy');
+        }
+    }
+
+    function resetBudgetFilter() {
+        document.getElementById('hubBudgetSlider').value = 150;
+        maxMonthlyBudgetJuta = 150;
+        document.getElementById('hubBudgetLabel').textContent = 'Semua Budget';
+        document.getElementById('resetBudgetBtn').classList.add('hidden');
+        filterVehicles();
+    }
+
+    // --- FITUR 2: HITUNG MUNDUR AGENDA AKTIF ---
+    (function initActivityCountdown() {
+        const el = document.getElementById('hubCountdownText');
+        if (!el || !el.dataset.targetDate) return;
+        const target = new Date(el.dataset.targetDate + 'T00:00:00');
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+        const diffDays = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+        const label = el.dataset.label || 'Agenda';
+        if (diffDays > 0) el.textContent = `${label} dalam ${diffDays} hari lagi`;
+        else if (diffDays === 0) el.textContent = `${label} HARI INI`;
+        else el.textContent = `${label} terlewati ${Math.abs(diffDays)} hari`;
+    })();
+
+    // --- FITUR 3: QUICK TRADE-IN ESTIMATOR ---
+    async function runQuickTradeIn() {
+        const seg = document.getElementById('qtSegment');
+        if (!seg) return;
+        const res = await fetch('/api/trade-in/estimate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                segment: seg.value,
+                year: document.getElementById('qtYear').value,
+                km: document.getElementById('qtKm').value,
+                condition: document.getElementById('qtCondition').value
+            })
+        });
+        const data = await res.json();
+        if (data.success) {
+            lastQuickTradeInVal = data.estimated_value;
+            document.getElementById('qtEstimatedPrice').textContent = `Rp ${Number(data.estimated_value).toLocaleString('id-ID')}`;
+        }
+    }
+
+    function applyTradeInToBuy() {
+        savedTradeInPreset = {
+            segment: document.getElementById('qtSegment').value,
+            year: document.getElementById('qtYear').value,
+            km: document.getElementById('qtKm').value,
+            condition: document.getElementById('qtCondition').value
+        };
+        setServiceMode('buy');
+        const buyCar = ALL_VEHICLES.find(v => v.listing_type === 'buy');
+        if (buyCar) {
+            openVehicleStudio(buyCar);
+            switchBuyerTab('finance');
+        }
+    }
+
+    function openSellWithValuation() {
+        openSellModal();
+        const yr = document.getElementById('sellYear');
+        const pr = document.getElementById('sellPrice');
+        if (yr) yr.value = document.getElementById('qtYear').value;
+        if (pr) pr.value = lastQuickTradeInVal;
+    }
+
+    // --- FITUR 4: SMART MATCHER ---
+    function applySmartMatch(scenario) {
+        const labels = {
+            vip: 'Rekomendasi Bisnis VIP',
+            weekend: 'Rekomendasi Liburan Akhir Pekan',
+            daily_ev: 'Rekomendasi Hemat Listrik Harian',
+            performance: 'Rekomendasi Performa Maksimal'
+        };
+        let ranked = [...ALL_VEHICLES];
+
+        if (scenario === 'vip') {
+            ranked = ranked.filter(c => c.range_km >= 510).sort((a, b) => b.price - a.price).slice(0, 2);
+        } else if (scenario === 'weekend') {
+            ranked = ranked.filter(c => c.listing_type === 'rent').sort((a, b) => b.range_km - a.range_km).slice(0, 2);
+        } else if (scenario === 'daily_ev') {
+            ranked = ranked.filter(c => c.tags.toUpperCase().includes('EV')).sort((a, b) => a.price - b.price).slice(0, 2);
+        } else if (scenario === 'performance') {
+            ranked = ranked.sort((a, b) => a.zero_to_hundred - b.zero_to_hundred).slice(0, 2);
+        }
+
+        activeSmartMatchIds = new Set(ranked.map(c => c.id));
+        document.getElementById('matchResetWrap').classList.remove('hidden');
+        document.getElementById('matchStatusLabel').textContent = `✨ ${labels[scenario]}: menampilkan ${ranked.length} unit terbaik untuk Anda.`;
+        setServiceMode('all');
+    }
+
+    function clearSmartMatch() {
+        activeSmartMatchIds = null;
+        document.getElementById('matchResetWrap').classList.add('hidden');
+        filterVehicles();
+    }
+
+    // --- FITUR 5: PROMO & VOUCHER AKTIF ---
+    function syncVoucherUI() {
+        const badge = document.getElementById('hubActiveVoucherBadge');
+        const txt = document.getElementById('hubVoucherText');
+        if (activeVoucherCode) {
+            badge.classList.remove('hidden');
+            badge.classList.add('flex');
+            txt.textContent = `🎟️ ${activeVoucherCode} Aktif`;
+        } else {
+            badge.classList.add('hidden');
+            badge.classList.remove('flex');
+        }
+        document.querySelectorAll('.voucher-apply-btn').forEach(btn => {
+            const isThis = btn.id === `voucherBtn-${activeVoucherCode}`;
+            btn.textContent = isThis ? '✓ Voucher Aktif' : 'Pakai Voucher Ini';
+        });
+    }
+
+    function applyVoucher(code) {
+        activeVoucherCode = code;
+        localStorage.setItem('aerodrive_voucher', code);
+        syncVoucherUI();
+        if (activeDateRange) runDateAvailabilityCheck();
+        else filterVehicles();
+        if (activeVehicle) {
+            if (activeVehicle.listing_type === 'rent') fetchRentalQuote();
+            else simulateFinance();
+        }
+    }
+
+    function clearVoucher() {
+        activeVoucherCode = '';
+        localStorage.removeItem('aerodrive_voucher');
+        syncVoucherUI();
+        if (activeDateRange) runDateAvailabilityCheck();
+        else filterVehicles();
+        if (activeVehicle) {
+            if (activeVehicle.listing_type === 'rent') fetchRentalQuote();
+            else simulateFinance();
+        }
+    }
+    syncVoucherUI();
+</script>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Masuk & Daftar — AeroDrive 360{% endblock %}
+
+{% block content %}
+<div class="max-w-md mx-auto mt-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-6 card-shadow">
+    <div class="text-center mb-5">
+        <span class="text-[11px] font-mono font-bold uppercase px-2.5 py-1 rounded-full bg-rentalCyan/15 text-rentalCyan">
+            Role-Based Access • KYC Ready
+        </span>
+        <h2 class="text-xl font-extrabold mt-2">Akses AeroDrive 360</h2>
+        <p class="text-xs text-slate-500 dark:text-slate-400">Kelola Garasi Saya, Verifikasi SIM/KTP & Dashboard Analitik</p>
+    </div>
+
+    {% if error %}
+    <div class="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-semibold">
+        {{ error }}
+    </div>
+    {% endif %}
+
+    <!-- Switch Tabs -->
+    <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800 mb-5">
+        <button type="button" onclick="showAuthTab('login')" id="tabLoginBtn" class="py-2 rounded-lg text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900">Masuk</button>
+        <button type="button" onclick="showAuthTab('register')" id="tabRegBtn" class="py-2 rounded-lg text-xs font-bold text-slate-500">Daftar Baru</button>
+    </div>
+
+    <!-- LOGIN FORM -->
+    <form id="loginForm" action="{{ url_for('login_action') }}" method="POST" class="space-y-3.5 text-xs">
+        <div>
+            <label class="block font-bold mb-1">Email</label>
+            <input id="loginEmail" name="email" type="email" required placeholder="nama@aerodrive.id" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div>
+            <label class="block font-bold mb-1">Password</label>
+            <input id="loginPass" name="password" type="password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-rentalCyan to-buyPurple text-white font-extrabold shadow-lg">
+            Masuk ke Platform
+        </button>
+
+        <!-- Quick Demo Login Helpers -->
+        <div class="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800">
+            <span class="block text-[10px] font-mono uppercase text-slate-400 mb-2">Demo Akun Cepat (Klik untuk isi otomatis):</span>
+            <div class="grid grid-cols-2 gap-2">
+                <button type="button" onclick="fillDemo('admin@aerodrive.id', 'admin123')" class="p-2 rounded-xl border border-buyPurple/40 bg-buyPurple/10 text-buyPurple dark:text-purple-300 font-mono font-bold hover:bg-buyPurple hover:text-white transition">
+                    Admin Analitik
+                </button>
+                <button type="button" onclick="fillDemo('zacky@aerodrive.id', 'user123')" class="p-2 rounded-xl border border-rentalCyan/40 bg-rentalCyan/10 text-rentalCyan font-mono font-bold hover:bg-rentalCyan hover:text-slate-950 transition">
+                    Customer Verified
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- REGISTER FORM -->
+    <form id="registerForm" action="{{ url_for('register_action') }}" method="POST" class="hidden space-y-3 text-xs">
+        <div>
+            <label class="block font-bold mb-1">Nama Lengkap</label>
+            <input name="full_name" required placeholder="Contoh: Dimas Saputra" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div>
+            <label class="block font-bold mb-1">Email</label>
+            <input name="email" type="email" required placeholder="dimas@email.com" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div>
+            <label class="block font-bold mb-1">Password</label>
+            <input name="password" type="password" required minlength="4" placeholder="Min. 4 karakter" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+        </div>
+        <div class="p-3 rounded-xl bg-rentalCyan/10 border border-rentalCyan/25 space-y-2">
+            <span class="block text-[10px] font-mono uppercase text-rentalCyan font-bold">Opsional: Data SIM A & KTP (Untuk Rental Harian)</span>
+            <input name="ktp_number" placeholder="Nomor NIK KTP (16 digit)" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono" />
+            <input name="sim_number" placeholder="Nomor SIM A" class="w-full px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono" />
+        </div>
+        <button type="submit" class="w-full py-3 rounded-xl bg-buyPurple hover:bg-purple-600 text-white font-extrabold purple-glow">
+            Buat Akun Customer
+        </button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function showAuthTab(tab) {
+        const isLogin = tab === 'login';
+        document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+        document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+        document.getElementById('tabLoginBtn').className = isLogin ? 'py-2 rounded-lg text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'py-2 rounded-lg text-xs font-bold text-slate-500';
+        document.getElementById('tabRegBtn').className = !isLogin ? 'py-2 rounded-lg text-xs font-bold bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'py-2 rounded-lg text-xs font-bold text-slate-500';
+    }
+    function fillDemo(email, pass) {
+        showAuthTab('login');
+        document.getElementById('loginEmail').value = email;
+        document.getElementById('loginPass').value = pass;
+    }
+    {% if active_tab == 'register' %}showAuthTab('register');{% endif %}
+</script>
+{% endblock %}

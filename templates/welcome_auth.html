@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AeroDrive 360</title>
+    <!-- Persistent Dark/Light Theme sebelum render -->
+    <script>
+        (function () {
+            const saved = localStorage.getItem('aerodrive_theme') || 'dark';
+            if (saved === 'dark') document.documentElement.classList.add('dark');
+            else document.documentElement.classList.remove('dark');
+        })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#0F172A',
+                        offwhite: '#FAFAFA',
+                        rentalCyan: '#06B6D4',
+                        buyPurple: '#7C3AED',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Animasi Tangan Menyapa */
+        @keyframes waveHand {
+            0%, 100% { transform: rotate(0deg); }
+            15% { transform: rotate(18deg); }
+            30% { transform: rotate(-10deg); }
+            45% { transform: rotate(16deg); }
+            60% { transform: rotate(-6deg); }
+            75% { transform: rotate(10deg); }
+        }
+        .animate-wave {
+            display: inline-block;
+            transform-origin: 70% 70%;
+            animation: waveHand 2.2s ease-in-out infinite;
+        }
+
+        /* Text Shadow Halus agar Tulisan Tanpa Kotak Tetap Jelas di Atas Video */
+        .hero-text-shadow {
+            text-shadow: 0 4px 22px rgba(2, 6, 23, 0.85), 0 1px 4px rgba(2, 6, 23, 0.9);
+        }
+
+        /* Transisi Masuk Splash -> Login */
+        .screen-layer {
+            transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+                        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .splash-hidden {
+            opacity: 0;
+            transform: scale(1.04);
+            pointer-events: none;
+        }
+        .login-hidden {
+            opacity: 0;
+            transform: translate3d(0, 44px, 0) scale(0.97);
+            pointer-events: none;
+        }
+        .screen-active {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+            pointer-events: auto;
+        }
+
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translate3d(0, 14px, 0); }
+            to { opacity: 1; transform: translate3d(0, 0, 0); }
+        }
+        .reveal-active .stagger-1 { animation: fadeSlideUp 0.42s cubic-bezier(0.22,1,0.36,1) 0.06s both; }
+        .reveal-active .stagger-2 { animation: fadeSlideUp 0.42s cubic-bezier(0.22,1,0.36,1) 0.12s both; }
+        .reveal-active .stagger-3 { animation: fadeSlideUp 0.42s cubic-bezier(0.22,1,0.36,1) 0.18s both; }
+        .reveal-active .stagger-4 { animation: fadeSlideUp 0.42s cubic-bezier(0.22,1,0.36,1) 0.24s both; }
+        .reveal-active .stagger-5 { animation: fadeSlideUp 0.42s cubic-bezier(0.22,1,0.36,1) 0.30s both; }
+
+        /* Stage GPU Mulus untuk Banner Mobil Login */
+        .car-stage {
+            contain: layout paint;
+        }
+        .car-rig {
+            position: absolute;
+            left: 0;
+            will-change: transform;
+            transform: translate3d(520px, 0, 0);
+            backface-visibility: hidden;
+            pointer-events: none;
+            user-select: none;
+        }
+        @keyframes smoothHueCycle {
+            0%   { filter: hue-rotate(0deg) saturate(1.26) contrast(1.03); }
+            100% { filter: hue-rotate(360deg) saturate(1.26) contrast(1.03); }
+        }
+        .car-color-cycle {
+            will-change: filter;
+            animation: smoothHueCycle 7s linear infinite;
+        }
+        .car-body-shell {
+            position: relative;
+            width: 100%;
+        }
+
+        /* Rotasi Ban Murni di GPU Compositor (Banner Login) */
+        @keyframes wheelSpinCCW {
+            from { transform: rotate(0deg); }
+            to   { transform: rotate(-360deg); }
+        }
+        .wheel-slot {
+            position: absolute;
+            aspect-ratio: 1 / 1;
+            border-radius: 9999px;
+            pointer-events: none;
+            z-index: 15;
+        }
+        .wheel-front {
+            left: 64.7%;
+            top: 66.8%;
+            height: 24.4%;
+            transform: translate(-50%, -50%) scaleX(0.435);
+        }
+        .wheel-rear {
+            left: 90.9%;
+            top: 63.3%;
+            height: 21.2%;
+            transform: translate(-50%, -50%) scaleX(0.345);
+        }
+        .wheel-rotor {
+            position: absolute;
+            inset: 0;
+            border-radius: 9999px;
+            background: radial-gradient(circle at center, #334155 0%, #1e293b 46%, #090d16 74%, #020617 100%);
+            box-shadow: inset 0 0 4px rgba(0, 0, 0, 0.9), 0 0 2px rgba(2, 6, 23, 0.95);
+        }
+        .wheel-spinner {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            will-change: transform;
+            animation: wheelSpinCCW 0.42s linear infinite;
+        }
+
+        .headlight-beam {
+            position: absolute;
+            right: calc(100% - 26px);
+            bottom: 24px;
+            width: 120px;
+            height: 38px;
+            background: linear-gradient(270deg, rgba(224, 242, 254, 0.48) 0%, rgba(56, 189, 248, 0.14) 45%, rgba(56, 189, 248, 0) 100%);
+            clip-path: polygon(100% 34%, 0% 0%, 0% 100%, 100% 78%);
+            pointer-events: none;
+        }
+        .ground-shadow {
+            position: absolute;
+            left: 10px;
+            right: 8px;
+            bottom: 16px;
+            height: 11px;
+            border-radius: 9999px;
+            background: radial-gradient(ellipse at center, rgba(2, 6, 23, 0.55) 0%, rgba(2, 6, 23, 0.2) 60%, rgba(2, 6, 23, 0) 100%);
+        }
+        .neon-underglow {
+            position: absolute;
+            left: 16px;
+            right: 14px;
+            bottom: 15px;
+            height: 9px;
+            border-radius: 9999px;
+            background: radial-gradient(ellipse at center, rgba(6, 182, 212, 0.65) 0%, rgba(6, 182, 212, 0) 75%);
+            will-change: filter;
+            animation: smoothHueCycle 7s linear infinite;
+        }
+
+        .card-shadow {
+            box-shadow: 0 20px 50px -15px rgba(15, 23, 42, 0.14);
+        }
+        .dark .card-shadow {
+            box-shadow: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
+        }
+    </style>
+</head>
+<body class="bg-offwhite dark:bg-obsidian text-slate-900 dark:text-slate-100 min-h-screen overflow-x-hidden transition-colors duration-300 font-sans relative">
+
+    <!-- Toggle Tema Dark/Light (Tersembunyi di Tampilan Awal, Muncul di Tampilan Login) -->
+    <button
+        id="themeToggleBtn"
+        onclick="event.stopPropagation(); toggleTheme();"
+        aria-label="Toggle Dark/Light Mode"
+        class="{{ 'hidden' if initial_view == 'splash' else '' }} fixed top-4 right-4 z-50 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md text-slate-700 dark:text-amber-300 hover:border-rentalCyan transition shadow-sm">
+        <svg class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+        </svg>
+        <svg class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+        </svg>
+    </button>
+
+    <!-- ===================================================================== -->
+    <!-- TAMPILAN AWAL: FULL-SCREEN VIDEO + TEKS MELAYANG TANPA KOTAK          -->
+    <!-- ===================================================================== -->
+    <section
+        id="splashScreen"
+        onclick="enterLoginScreen()"
+        class="screen-layer {{ 'screen-active' if initial_view == 'splash' else 'splash-hidden hidden' }} fixed inset-0 z-30 flex items-center justify-center p-6 sm:p-10 cursor-pointer select-none overflow-hidden bg-slate-950">
+
+        <!-- Video Background Full Screen -->
+        <video
+            id="splashBgVideo"
+            src="{{ url_for('serve_splash_video') }}"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="auto"
+            class="absolute inset-0 w-full h-full object-cover z-0 pointer-events-none">
+        </video>
+
+        <!-- Lapisan Gelap Tipis agar Video Tetap Terang & Teks Jelas -->
+        <div class="absolute inset-0 z-10 bg-slate-950/35 pointer-events-none"></div>
+
+        <!-- Konten Teks Sambutan TANPA KOTAK (Area Oranye) & Tanpa Animasi Mobil Bawah -->
+        <div class="relative z-20 w-full max-w-[460px] text-left hero-text-shadow">
+            <div class="flex items-center gap-2.5 mb-2.5">
+                <span class="text-xs sm:text-sm font-semibold tracking-[0.16em] uppercase text-slate-200">
+                    WELCOME TO
+                </span>
+                <span class="text-2xl animate-wave" role="img" aria-label="Menyapa">👋</span>
+            </div>
+
+            <h1 class="text-4xl sm:text-5xl leading-tight font-extrabold tracking-tight text-white mb-5">
+                AeroDrive 360
+            </h1>
+
+            <p class="text-sm sm:text-[15px] leading-[1.8] text-slate-100/95 font-normal">
+                Selamat datang di rumah baru mobilitas modern Anda. Di sini Anda dapat menjelajahi koleksi mobil pilihan untuk dibeli, dijual, maupun disewa harian dengan cara yang jauh lebih praktis dan elegan. Lihat setiap sudut kendaraan lewat tampilan interaktif 360 derajat, pilih kombinasi warna impian khusus untuk pembelian, atau temukan unit rental siap jalan kapan pun Anda membutuhkannya.
+            </p>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAMPILAN LOGIN (PEMANDANGAN + BUGATTI GANTI WARNA MELUNCUR MULUS)     -->
+    <!-- ===================================================================== -->
+    <main
+        id="loginScreen"
+        class="screen-layer {{ 'screen-active reveal-active' if initial_view != 'splash' else 'login-hidden hidden' }} relative z-20 min-h-screen flex items-center justify-center p-4 sm:p-6">
+
+        <div class="w-full max-w-[440px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl overflow-hidden card-shadow">
+
+            <!-- BANNER ATAS: PEMANDANGAN PARALLAX + BUGATTI GANTI WARNA -->
+            <div id="loginCarStage" class="car-stage w-full h-[146px] bg-slate-950 overflow-hidden relative">
+                <canvas id="loginScenicCanvas" class="w-full h-full block"></canvas>
+
+                <div id="loginCarRig" class="car-rig bottom-[-4px] w-[188px]">
+                    <div class="headlight-beam opacity-70 dark:opacity-100"></div>
+                    <div class="neon-underglow"></div>
+                    <div class="ground-shadow"></div>
+
+                    <div id="loginCarBody" class="car-body-shell car-color-cycle relative z-10">
+                        <img
+                            src="{{ url_for('static', filename='bugatti.png') }}"
+                            onerror="fallbackCarSrc(this)"
+                            decoding="async"
+                            alt="Bugatti 3D Color Shift"
+                            class="w-full h-auto block object-contain"
+                        />
+                    </div>
+                </div>
+            </div>
+
+            <!-- FORMULIR LOGIN -->
+            <div class="px-8 sm:px-9 pt-6 pb-8">
+
+                <!-- Logo Aplikasi -->
+                <div class="stagger-1 flex flex-col items-center text-center mb-4">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-rentalCyan to-buyPurple flex items-center justify-center shadow-md mb-2">
+                        <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                    </div>
+                    <span class="font-extrabold text-xl tracking-tight text-slate-900 dark:text-white">
+                        AeroDrive 360
+                    </span>
+                </div>
+
+                <!-- Subjudul -->
+                <h2 id="authHeading" class="stagger-1 text-center text-lg font-bold text-slate-800 dark:text-slate-100 mb-6">
+                    Create your account
+                </h2>
+
+                {% if error %}
+                <div class="mb-4 p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-500 dark:text-rose-400 text-xs font-semibold text-center">
+                    {{ error }}
+                </div>
+                {% endif %}
+
+                <!-- FORM LOGIN -->
+                <form id="loginForm" action="{{ url_for('login_action') }}" method="POST" class="{{ 'hidden' if active_tab == 'register' else '' }} space-y-4">
+                    <div class="stagger-2">
+                        <label for="loginUsername" class="block text-base font-medium text-slate-800 dark:text-slate-200 mb-1.5">
+                            username
+                        </label>
+                        <input
+                            id="loginUsername"
+                            name="username"
+                            type="text"
+                            required
+                            autocomplete="username"
+                            placeholder="Masukkan username atau email"
+                            class="w-full px-4 py-3 text-sm rounded-lg bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-white border border-transparent focus:border-rentalCyan focus:bg-white dark:focus:bg-slate-950 focus:outline-none transition"
+                        />
+                    </div>
+
+                    <div class="stagger-3">
+                        <label for="loginPassword" class="block text-base font-medium text-slate-800 dark:text-slate-200 mb-1.5">
+                            password
+                        </label>
+                        <input
+                            id="loginPassword"
+                            name="password"
+                            type="password"
+                            required
+                            autocomplete="current-password"
+                            placeholder="Masukkan password"
+                            class="w-full px-4 py-3 text-sm rounded-lg bg-slate-200/80 dark:bg-slate-800 text-slate-900 dark:text-white border border-transparent focus:border-rentalCyan focus:bg-white dark:focus:bg-slate-950 focus:outline-none transition"
+                        />
+                    </div>
+
+                    <div class="stagger-3 pt-1">
+                        <button type="submit" class="w-full py-3 rounded-lg bg-slate-900 dark:bg-gradient-to-r dark:from-rentalCyan dark:to-buyPurple text-white font-bold text-sm hover:opacity-95 transition">
+                            Login
+                        </button>
+                    </div>
+                </form>
+
+                <!-- FORM SIGN UP -->
+                <form id="registerForm" action="{{ url_for('register_action') }}" method="POST" class="{{ '' if active_tab == 'register' else 'hidden' }} space-y-3.5">
+                    <div>
+                        <label class="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1">username</label>
+                        <input name="full_name" required placeholder="Nama lengkap" class="w-full px-4 py-2.5 text-sm rounded-lg bg-slate-200/80 dark:bg-slate-800 border border-transparent focus:border-buyPurple focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1">email</label>
+                        <input name="email" type="email" required placeholder="email@contoh.com" class="w-full px-4 py-2.5 text-sm rounded-lg bg-slate-200/80 dark:bg-slate-800 border border-transparent focus:border-buyPurple focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-slate-800 dark:text-slate-200 mb-1">password</label>
+                        <input name="password" type="password" required minlength="4" placeholder="Minimal 4 karakter" class="w-full px-4 py-2.5 text-sm rounded-lg bg-slate-200/80 dark:bg-slate-800 border border-transparent focus:border-buyPurple focus:outline-none" />
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-lg bg-buyPurple text-white font-bold text-sm hover:bg-purple-600 transition">
+                        Sign Up
+                    </button>
+                </form>
+
+                <!-- PEMBATAS: ————— login with ————— -->
+                <div class="stagger-4 relative flex items-center justify-center my-7">
+                    <div class="w-full border-t border-slate-400/70 dark:border-slate-700"></div>
+                    <span class="px-3 bg-white dark:bg-slate-900 text-base font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        login with
+                    </span>
+                    <div class="w-full border-t border-slate-400/70 dark:border-slate-700"></div>
+                </div>
+
+                <!-- 3 TOMBOL: GOOGLE, FACEBOOK, APPLE -->
+                <div class="stagger-4 grid grid-cols-3 gap-4 mb-7">
+                    <a href="{{ url_for('social_login', provider='google') }}" class="flex flex-col items-center justify-center gap-1 py-2.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition">
+                        <svg class="w-5 h-5" viewBox="0 0 24 24">
+                            <path fill="#EA4335" d="M12 5.04c1.94 0 3.51.68 4.75 1.81l3.48-3.48C18.14 1.44 15.36 0 12 0 7.31 0 3.25 2.69 1.28 6.6l4.08 3.16C6.34 7 8.94 5.04 12 5.04z"/>
+                            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.88 3.01c2.26-2.09 3.54-5.17 3.54-8.83z"/>
+                            <path fill="#FBBC05" d="M5.36 14.24A7.12 7.12 0 0 1 4.96 12c0-.78.14-1.54.4-2.24L1.28 6.6A11.96 11.96 0 0 0 0 12c0 1.94.46 3.77 1.28 5.4l4.08-3.16z"/>
+                            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.01c-1.08.72-2.45 1.16-4.05 1.16-3.06 0-5.66-1.96-6.64-4.72L1.28 17.4C3.25 21.31 7.31 24 12 24z"/>
+                        </svg>
+                        <span class="text-[11px] font-medium text-slate-700 dark:text-slate-200">google</span>
+                    </a>
+
+                    <a href="{{ url_for('social_login', provider='facebook') }}" class="flex flex-col items-center justify-center gap-1 py-2.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition">
+                        <svg class="w-5 h-5 text-[#1877F2]" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.268h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z"/>
+                        </svg>
+                        <span class="text-[11px] font-medium text-slate-700 dark:text-slate-200">facebook</span>
+                    </a>
+
+                    <a href="{{ url_for('social_login', provider='apple') }}" class="flex flex-col items-center justify-center gap-1 py-2.5 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition">
+                        <svg class="w-5 h-5 text-slate-900 dark:text-white" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.01-.06-.04-.22-.04-.39 0-1.15.572-2.27 1.206-2.98.804-.94 2.142-1.64 3.248-1.68.03.13.05.28.05.43zm4.565 15.71c-.03.07-.463 1.58-1.518 3.12-.945 1.34-1.94 2.71-3.43 2.71-1.517 0-1.9-.88-3.63-.88-1.698 0-2.302.91-3.67.91-1.377 0-2.332-1.26-3.428-2.8-1.287-1.82-2.323-4.63-2.323-7.28 0-4.28 2.797-6.55 5.552-6.55 1.448 0 2.675.95 3.6.95.865 0 2.222-1.01 3.902-1.01.613 0 2.886.06 4.374 2.19-.13.09-2.383 1.37-2.383 4.19 0 3.26 2.854 4.42 2.955 4.45z"/>
+                        </svg>
+                        <span class="text-[11px] font-medium text-slate-700 dark:text-slate-200">apple</span>
+                    </a>
+                </div>
+
+                <!-- BAWAH: no account, create sign up -->
+                <div class="stagger-5 text-center text-sm text-slate-700 dark:text-slate-300">
+                    <span id="switchPromptText">{{ 'already have an account,' if active_tab == 'register' else 'no account, create' }}</span>
+                    <button
+                        type="button"
+                        id="switchModeBtn"
+                        onclick="toggleAuthMode()"
+                        class="ml-1.5 font-bold text-lg text-slate-900 dark:text-white hover:text-buyPurple dark:hover:text-rentalCyan transition">
+                        {{ 'login' if active_tab == 'register' else 'sign up' }}
+                    </button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        function fallbackCarSrc(img) {
+            if (!img.dataset.triedOriginal) {
+                img.dataset.triedOriginal = "1";
+                img.src = "/static/mobil-tercanggih-di-dunia-bugatti-veyron-grand-sport-removebg-preview.png";
+            }
+        }
+
+        function toggleTheme() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            localStorage.setItem('aerodrive_theme', isDark ? 'dark' : 'light');
+            loginSkyCache.dirty = true;
+        }
+
+        // ---------------- VELG 3D BERPUTAR (KHUSUS BANNER LOGIN) ----------------
+        function createRimSvgMarkup() {
+            return `
+                <div class="wheel-rotor"></div>
+                <svg class="wheel-spinner" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <radialGradient id="rimGlow" cx="50%" cy="50%" r="50%">
+                            <stop offset="62%" stop-color="rgba(56,189,248,0.08)" />
+                            <stop offset="86%" stop-color="rgba(14,165,233,0.45)" />
+                            <stop offset="100%" stop-color="rgba(224,242,254,0.85)" />
+                        </radialGradient>
+                    </defs>
+                    <circle cx="50" cy="50" r="46" fill="url(#rimGlow)" stroke="#0284c7" stroke-width="5.5" />
+                    <circle cx="50" cy="50" r="41" fill="none" stroke="#bae6fd" stroke-width="1.6" stroke-dasharray="14 10" opacity="0.8" />
+                    <g stroke="#38bdf8" stroke-linecap="round" fill="none">
+                        <g transform="rotate(0 50 50)">
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke-width="4.2" />
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke="#e0f2fe" stroke-width="1.4" />
+                        </g>
+                        <g transform="rotate(72 50 50)">
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke-width="4.2" />
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke="#e0f2fe" stroke-width="1.4" />
+                        </g>
+                        <g transform="rotate(144 50 50)">
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke-width="4.2" />
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke="#e0f2fe" stroke-width="1.4" />
+                        </g>
+                        <g transform="rotate(216 50 50)">
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke-width="4.2" />
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke="#e0f2fe" stroke-width="1.4" />
+                        </g>
+                        <g transform="rotate(288 50 50)">
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke-width="4.2" />
+                            <path d="M50 50 L45 24 L37 7 M50 50 L55 24 L63 7" stroke="#e0f2fe" stroke-width="1.4" />
+                        </g>
+                    </g>
+                    <circle cx="50" cy="50" r="11" fill="#0f172a" stroke="#7dd3fc" stroke-width="2.5" />
+                    <circle cx="50" cy="50" r="4.5" fill="#e11d48" />
+                </svg>
+            `;
+        }
+
+        function mountSpinningWheels(containerId) {
+            const bodyEl = document.getElementById(containerId);
+            const front = document.createElement('div');
+            front.className = 'wheel-slot wheel-front';
+            front.innerHTML = createRimSvgMarkup();
+
+            const rear = document.createElement('div');
+            rear.className = 'wheel-slot wheel-rear';
+            rear.innerHTML = createRimSvgMarkup();
+
+            bodyEl.appendChild(front);
+            bodyEl.appendChild(rear);
+        }
+
+        mountSpinningWheels('loginCarBody');
+
+        // ---------------- STATE & TRANSISI SPLASH VIDEO -> LOGIN ----------------
+        let onSplash = {{ 'true' if initial_view == 'splash' else 'false' }};
+        let isRegisterMode = {{ 'true' if active_tab == 'register' else 'false' }};
+        let loginRafId = null;
+
+        function enterLoginScreen() {
+            if (!onSplash) return;
+            onSplash = false;
+
+            const splash = document.getElementById('splashScreen');
+            const login = document.getElementById('loginScreen');
+            const bgVideo = document.getElementById('splashBgVideo');
+            const themeBtn = document.getElementById('themeToggleBtn');
+
+            if (themeBtn) themeBtn.classList.remove('hidden');
+
+            splash.classList.remove('screen-active');
+            splash.classList.add('splash-hidden');
+
+            login.classList.remove('hidden');
+            void login.offsetWidth;
+            login.classList.remove('login-hidden');
+            login.classList.add('screen-active', 'reveal-active');
+
+            requestAnimationFrame(() => startLoginScenicAnimation());
+            setTimeout(() => {
+                splash.classList.add('hidden');
+                if (bgVideo) bgVideo.pause();
+            }, 600);
+        }
+
+        window.addEventListener('keydown', () => {
+            if (onSplash) enterLoginScreen();
+        });
+
+        function toggleAuthMode() {
+            isRegisterMode = !isRegisterMode;
+            document.getElementById('loginForm').classList.toggle('hidden', isRegisterMode);
+            document.getElementById('registerForm').classList.toggle('hidden', !isRegisterMode);
+            document.getElementById('switchPromptText').textContent = isRegisterMode ? 'already have an account,' : 'no account, create';
+            document.getElementById('switchModeBtn').textContent = isRegisterMode ? 'login' : 'sign up';
+        }
+
+        function setupHiDPICanvas(canvas) {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = canvas.getBoundingClientRect();
+            const w = rect.width || 440;
+            const h = rect.height || 146;
+            canvas.width = Math.round(w * dpr);
+            canvas.height = Math.round(h * dpr);
+            const ctx = canvas.getContext('2d', { alpha: true });
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            return { ctx, w, h };
+        }
+
+        // ---------------- ANIMASI LOGIN: PEMANDANGAN + BUGATTI GANTI WARNA MULUS ----------------
+        const loginSkyCache = { dirty: true, grad: null, sunGrad: null };
+
+        function startLoginScenicAnimation() {
+            if (loginRafId) cancelAnimationFrame(loginRafId);
+
+            const stage = document.getElementById('loginCarStage');
+            const canvas = document.getElementById('loginScenicCanvas');
+            const carRig = document.getElementById('loginCarRig');
+            let { ctx, w, h } = setupHiDPICanvas(canvas);
+            loginSkyCache.dirty = true;
+
+            const ro = new ResizeObserver(() => {
+                if (!onSplash) {
+                    ({ ctx, w, h } = setupHiDPICanvas(canvas));
+                    loginSkyCache.dirty = true;
+                }
+            });
+            ro.observe(stage);
+
+            const carWidth = 188;
+            const speedPxPerSec = 142;
+            let carX = w + 35;
+            let cloudScroll = 0;
+            let farMtnScroll = 0;
+            let nearHillScroll = 0;
+            let treeScroll = 0;
+            let roadScroll = 0;
+            let smoothDt = 1 / 60;
+            let lastTime = performance.now();
+
+            function buildSkyCache(isDark, roadTop) {
+                const sky = ctx.createLinearGradient(0, 0, 0, roadTop);
+                if (isDark) {
+                    sky.addColorStop(0, '#020617');
+                    sky.addColorStop(0.55, '#1E1B4B');
+                    sky.addColorStop(1, '#3B0764');
+                } else {
+                    sky.addColorStop(0, '#38BDF8');
+                    sky.addColorStop(0.55, '#93C5FD');
+                    sky.addColorStop(1, '#FDE68A');
+                }
+                const sunX = w * 0.2;
+                const sunY = 34;
+                const glow = ctx.createRadialGradient(sunX, sunY, 4, sunX, sunY, 34);
+                glow.addColorStop(0, isDark ? 'rgba(224, 242, 254, 0.95)' : 'rgba(254, 249, 195, 1)');
+                glow.addColorStop(0.45, isDark ? 'rgba(125, 211, 252, 0.35)' : 'rgba(253, 224, 71, 0.45)');
+                glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+                loginSkyCache.grad = sky;
+                loginSkyCache.sunGrad = glow;
+                loginSkyCache.dirty = false;
+            }
+
+            function drawPineTree(tx, ty, size, color) {
+                ctx.fillStyle = '#3B2F2F';
+                ctx.fillRect(tx - 1.5, ty - size * 0.25, 3, size * 0.25);
+                ctx.fillStyle = color;
+                for (let layer = 0; layer < 3; layer++) {
+                    const lw = size * (0.42 - layer * 0.08);
+                    const ly = ty - size * (0.22 + layer * 0.24);
+                    ctx.beginPath();
+                    ctx.moveTo(tx, ly - size * 0.34);
+                    ctx.lineTo(tx - lw, ly);
+                    ctx.lineTo(tx + lw, ly);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            }
+
+            function frame(now) {
+                const rawDt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+                smoothDt = smoothDt * 0.85 + rawDt * 0.15;
+
+                const isDark = document.documentElement.classList.contains('dark');
+                const roadTop = h - 40;
+
+                if (loginSkyCache.dirty || !loginSkyCache.grad) {
+                    buildSkyCache(isDark, roadTop);
+                }
+
+                // 1. Langit & Matahari/Bulan
+                ctx.fillStyle = loginSkyCache.grad;
+                ctx.fillRect(0, 0, w, roadTop);
+
+                ctx.fillStyle = loginSkyCache.sunGrad;
+                ctx.beginPath();
+                ctx.arc(w * 0.2, 34, 34, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 2. Awan Parallax
+                cloudScroll = (cloudScroll + 14 * smoothDt) % (w + 140);
+                ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.14)' : 'rgba(255, 255, 255, 0.68)';
+                [0, 170, 330].forEach((cx, idx) => {
+                    const xPos = ((cx + cloudScroll) % (w + 140)) - 70;
+                    const yPos = 18 + (idx % 2) * 14;
+                    ctx.beginPath();
+                    ctx.ellipse(xPos, yPos, 28, 7, 0, 0, Math.PI * 2);
+                    ctx.ellipse(xPos + 16, yPos - 3, 20, 6, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // 3. Pegunungan Parallax
+                farMtnScroll = (farMtnScroll + 26 * smoothDt) % w;
+                for (let rep = -1; rep <= 1; rep++) {
+                    const ox = rep * w + farMtnScroll;
+                    ctx.fillStyle = isDark ? '#1E293B' : '#64748B';
+                    ctx.beginPath();
+                    ctx.moveTo(ox, roadTop);
+                    ctx.lineTo(ox + 65, 38);
+                    ctx.lineTo(ox + 145, 78);
+                    ctx.lineTo(ox + 235, 28);
+                    ctx.lineTo(ox + 335, 74);
+                    ctx.lineTo(ox + 410, 44);
+                    ctx.lineTo(ox + w, roadTop);
+                    ctx.closePath();
+                    ctx.fill();
+
+                    ctx.fillStyle = isDark ? 'rgba(148, 163, 184, 0.24)' : 'rgba(241, 245, 249, 0.72)';
+                    [[65, 38], [235, 28], [410, 44]].forEach(([px, py]) => {
+                        ctx.beginPath();
+                        ctx.moveTo(ox + px, py);
+                        ctx.lineTo(ox + px - 14, py + 15);
+                        ctx.lineTo(ox + px + 14, py + 13);
+                        ctx.closePath();
+                        ctx.fill();
+                    });
+                }
+
+                // 4. Perbukitan & Pohon Pinus Parallax
+                nearHillScroll = (nearHillScroll + 60 * smoothDt) % w;
+                ctx.fillStyle = isDark ? '#0F172A' : '#15803D';
+                for (let rep = -1; rep <= 1; rep++) {
+                    const ox = rep * w + nearHillScroll;
+                    ctx.beginPath();
+                    ctx.moveTo(ox, roadTop);
+                    ctx.quadraticCurveTo(ox + w * 0.25, roadTop - 32, ox + w * 0.5, roadTop - 10);
+                    ctx.quadraticCurveTo(ox + w * 0.75, roadTop - 36, ox + w, roadTop);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+
+                treeScroll = (treeScroll + 115 * smoothDt) % 90;
+                const treeCol = isDark ? '#1E293B' : '#166534';
+                for (let tx = -90 + treeScroll; tx < w + 90; tx += 45) {
+                    const treeSize = 24 + (((tx % 90) > 45) ? 4 : 0);
+                    drawPineTree(tx, roadTop + 2, treeSize, treeCol);
+                }
+
+                // 5. Jalan Aspal & Marka Cepat
+                ctx.fillStyle = '#1E293B';
+                ctx.fillRect(0, roadTop, w, h - roadTop);
+                ctx.fillStyle = '#94A3B8';
+                ctx.fillRect(0, roadTop, w, 2);
+
+                roadScroll = (roadScroll + 300 * smoothDt) % 44;
+                ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
+                for (let rx = -44 + roadScroll; rx < w + 44; rx += 44) {
+                    ctx.fillRect(rx, roadTop + 19, 20, 2.5);
+                }
+
+                // 6. Pergerakan Bugatti Kanan -> Kiri Lurus Mulus Tanpa Getaran
+                carX -= speedPxPerSec * smoothDt;
+                if (carX < -(carWidth + 55)) {
+                    carX = w + 40;
+                }
+
+                carRig.style.transform = `translate3d(${carX.toFixed(2)}px, 0, 0)`;
+
+                loginRafId = requestAnimationFrame(frame);
+            }
+            loginRafId = requestAnimationFrame(frame);
+        }
+
+        if (!onSplash) startLoginScenicAnimation();
+        const splashVid = document.getElementById('splashBgVideo');
+        if (splashVid && onSplash) {
+            splashVid.muted = true;
+            splashVid.play().catch(() => {});
+        }
+    </script>
+</body>
+</html>

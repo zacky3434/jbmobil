@@ -1,0 +1,543 @@
+{% extends "base.html" %}
+{% block title %}Admin Analitik & Manajemen Armada — AeroDrive{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<!-- EXECUTIVE HEADER -->
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+    <div>
+        <span class="text-[11px] font-mono uppercase text-buyPurple dark:text-purple-400 font-bold">Executive Command Center</span>
+        <h1 class="text-2xl font-extrabold">Dashboard Analitik & Manajemen Armada</h1>
+    </div>
+    <div class="flex items-center gap-2.5">
+        <button type="button" onclick="openVehicleFormModal()" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-buyPurple hover:bg-purple-600 text-white font-extrabold text-xs purple-glow transition">
+            <span>+ Tambah Mobil / Upload .GLB</span>
+        </button>
+        <a href="{{ url_for('admin_export_excel') }}" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs shadow-lg transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+            </svg>
+            <span>Ekspor Excel (.xlsx)</span>
+        </a>
+    </div>
+</div>
+
+<!-- SUMMARY KPI CARDS -->
+<section class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-4 card-shadow">
+        <span class="text-[10px] font-mono uppercase text-slate-400">Total Pendapatan Gabungan</span>
+        <div class="text-lg sm:text-xl font-extrabold font-mono text-emerald-500 mt-1">
+            Rp {{ "{:,.0f}".format(summary.total_revenue).replace(",", ".") }}
+        </div>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-4 card-shadow">
+        <span class="text-[10px] font-mono uppercase text-rentalCyan">Pendapatan Rental Harian</span>
+        <div class="text-lg sm:text-xl font-extrabold font-mono text-rentalCyan mt-1">
+            Rp {{ "{:,.0f}".format(summary.rent_revenue).replace(",", ".") }}
+        </div>
+        <span class="text-[11px] text-slate-400">{{ summary.rent_count }} kontrak sewa</span>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-4 card-shadow">
+        <span class="text-[10px] font-mono uppercase text-buyPurple dark:text-purple-400">Penjualan Showroom</span>
+        <div class="text-lg sm:text-xl font-extrabold font-mono text-buyPurple dark:text-purple-400 mt-1">
+            Rp {{ "{:,.0f}".format(summary.buy_revenue).replace(",", ".") }}
+        </div>
+        <span class="text-[11px] text-slate-400">{{ summary.buy_count }} unit terjual</span>
+    </div>
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-4 card-shadow">
+        <span class="text-[10px] font-mono uppercase text-amber-400">Antrean Verifikasi SIM/KTP</span>
+        <div class="text-2xl font-extrabold font-mono text-amber-400 mt-1">{{ summary.pending_kyc }}</div>
+        <span class="text-[11px] text-slate-400">Total armada: {{ vehicles|length }} unit</span>
+    </div>
+</section>
+
+<!-- CHART.JS ANALYTICS ROW -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-6 mb-6">
+    <div class="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow">
+        <h3 class="text-sm font-extrabold">Tren Pendapatan Bulanan (Juta Rp)</h3>
+        <p class="text-xs text-slate-400 mb-4">Perbandingan volume Rental Harian (Cyan) vs Penjualan Mobil (Purple)</p>
+        <div class="h-64"><canvas id="revenueChart"></canvas></div>
+    </div>
+    <div class="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow flex flex-col justify-between">
+        <div>
+            <h3 class="text-sm font-extrabold">Rasio Transaksi Layanan</h3>
+            <p class="text-xs text-slate-400 mb-3">Distribusi jumlah transaksi Rental vs Beli Mobil</p>
+        </div>
+        <div class="h-56 flex items-center justify-center"><canvas id="ratioChart"></canvas></div>
+    </div>
+</section>
+
+<!-- ======================================================================= -->
+<!-- MANAJEMEN ARMADA (CRUD TAMBAH / EDIT / HAPUS + MODEL 3D .GLB)           -->
+<!-- ======================================================================= -->
+<section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow mb-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div>
+            <h3 class="text-base font-extrabold">Kelola Armada Kendaraan & Model 3D (.GLB)</h3>
+            <p class="text-xs text-slate-400">Tambah unit baru, ubah harga/spesifikasi/status, pasang file model 3D .glb lokal, atau hapus unit.</p>
+        </div>
+        <button type="button" onclick="openVehicleFormModal()" class="px-3.5 py-2 rounded-xl bg-rentalCyan hover:bg-cyan-400 text-slate-950 font-extrabold text-xs cyan-glow transition">
+            + Tambah Unit Baru
+        </button>
+    </div>
+
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-mono uppercase">
+                    <th class="py-2.5 px-3">Unit & Foto</th>
+                    <th class="py-2.5 px-3">Tipe</th>
+                    <th class="py-2.5 px-3">Harga</th>
+                    <th class="py-2.5 px-3">Model 3D (.GLB)</th>
+                    <th class="py-2.5 px-3">Status</th>
+                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800">
+                {% for car in vehicles %}
+                <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
+                    <td class="py-3 px-3">
+                        <div class="flex items-center gap-3">
+                            <img src="{{ car.image_url }}" alt="{{ car.name }}" class="w-16 h-11 rounded-lg object-cover border border-slate-200 dark:border-slate-700 flex-shrink-0" />
+                            <div>
+                                <strong class="block text-sm">{{ car.brand }} {{ car.name }} ({{ car.year }})</strong>
+                                <span class="text-[11px] font-mono text-slate-400">{{ car.unit_code }} • {{ car.horsepower }} HP • {{ car.stock_color_name }}</span>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3 px-3 font-mono">
+                        <span class="px-2.5 py-0.5 rounded-full font-bold uppercase text-[10px] {{ 'bg-rentalCyan/15 text-rentalCyan' if car.listing_type == 'rent' else 'bg-buyPurple/15 text-buyPurple dark:text-purple-300' }}">
+                            {{ 'Rental' if car.listing_type == 'rent' else 'Beli' }}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 font-mono font-bold whitespace-nowrap">
+                        Rp {{ "{:,.0f}".format(car.price).replace(",", ".") }}{% if car.listing_type == 'rent' %}<span class="text-slate-400 font-normal">/hr</span>{% endif %}
+                    </td>
+                    <td class="py-3 px-3 font-mono">
+                        {% if car.model_url %}
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500 font-bold" title="{{ car.model_url }}">
+                            ✓ {{ car.model_url.split('/')[-1] }}
+                        </span>
+                        {% else %}
+                        <span class="text-slate-400">Default 3D Studio</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-3 font-mono">
+                        <span class="px-2 py-0.5 rounded font-bold {{ 'bg-emerald-500/15 text-emerald-500' if car.status == 'Available' else 'bg-amber-500/15 text-amber-400' }}">
+                            {{ car.status }}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 text-right whitespace-nowrap space-x-1.5">
+                        <button type="button" onclick='openVehicleFormModal({{ car | tojson | safe }})' class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-buyPurple hover:text-white font-bold transition">
+                            Edit
+                        </button>
+                        <button type="button" onclick="deleteVehicle({{ car.id }}, '{{ car.name }}')" class="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500 hover:text-white font-bold transition">
+                            Hapus
+                        </button>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- KYC SIM/KTP VERIFICATION QUEUE -->
+<section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow mb-6">
+    <h3 class="text-base font-extrabold mb-1">Verifikasi Identitas Pelanggan (SIM A & KTP)</h3>
+    <p class="text-xs text-slate-400 mb-4">Setujui dokumen SIM/KTP agar customer dapat melakukan reservasi unit Rental Harian.</p>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-mono uppercase">
+                    <th class="py-2.5 px-3">Nama & Email</th>
+                    <th class="py-2.5 px-3">Role</th>
+                    <th class="py-2.5 px-3">NIK KTP</th>
+                    <th class="py-2.5 px-3">No. SIM A</th>
+                    <th class="py-2.5 px-3">Status KYC</th>
+                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800 font-mono">
+                {% for u in users %}
+                <tr>
+                    <td class="py-3 px-3 font-sans">
+                        <strong class="block">{{ u.full_name }}</strong>
+                        <span class="text-[11px] text-slate-400">{{ u.email }}</span>
+                    </td>
+                    <td class="py-3 px-3 uppercase">{{ u.role }}</td>
+                    <td class="py-3 px-3">{{ u.ktp_number or '-' }}</td>
+                    <td class="py-3 px-3">{{ u.sim_number or '-' }}</td>
+                    <td class="py-3 px-3">
+                        <span class="px-2 py-0.5 rounded uppercase font-bold
+                            {% if u.kyc_status == 'verified' %}bg-emerald-500/15 text-emerald-400
+                            {% elif u.kyc_status == 'pending' %}bg-amber-500/15 text-amber-400
+                            {% else %}bg-rose-500/15 text-rose-400{% endif %}">
+                            {{ u.kyc_status }}
+                        </span>
+                    </td>
+                    <td class="py-3 px-3 text-right space-x-1.5">
+                        {% if u.kyc_status != 'verified' %}
+                        <button type="button" onclick="updateKyc({{ u.id }}, 'verified')" class="px-3 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold hover:bg-emerald-400">Verifikasi</button>
+                        {% else %}
+                        <button type="button" onclick="updateKyc({{ u.id }}, 'unverified')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-500 hover:text-rose-400">Cabut</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ALL TRANSACTIONS & RENTAL RETURN -->
+<section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow">
+    <h3 class="text-base font-extrabold mb-4">Seluruh Transaksi & Pengembalian Unit Rental</h3>
+    <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs border-collapse">
+            <thead>
+                <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-mono uppercase">
+                    <th class="py-2.5 px-3">Kode</th>
+                    <th class="py-2.5 px-3">Pelanggan & Unit</th>
+                    <th class="py-2.5 px-3">Layanan</th>
+                    <th class="py-2.5 px-3 text-right">Total Nilai</th>
+                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-200/60 dark:divide-slate-800">
+                {% for tx in transactions %}
+                <tr>
+                    <td class="py-3 px-3 font-mono font-bold text-rentalCyan">{{ tx.booking_code }}</td>
+                    <td class="py-3 px-3">
+                        <strong class="block">{{ tx.customer_name }}</strong>
+                        <span class="text-[11px] text-slate-400">{{ tx.vehicle_name }} • {{ tx.ext_color_name }}</span>
+                    </td>
+                    <td class="py-3 px-3 font-mono">
+                        {% if tx.transaction_type == 'rent' %}
+                        <span class="px-2 py-0.5 rounded bg-rentalCyan/15 text-rentalCyan font-bold">{{ tx.start_date }} s/d {{ tx.end_date }}</span>
+                        {% else %}
+                        <span class="px-2 py-0.5 rounded bg-buyPurple/15 text-buyPurple dark:text-purple-300 font-bold">{{ tx.payment_method }}</span>
+                        {% endif %}
+                    </td>
+                    <td class="py-3 px-3 text-right font-mono font-bold">
+                        Rp {{ "{:,.0f}".format(tx.total_price).replace(",", ".") }}
+                    </td>
+                    <td class="py-3 px-3 text-right space-x-1.5 whitespace-nowrap">
+                        <button type="button" onclick='openEContractModal({{ tx | tojson | safe }})' class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-mono font-bold">QR</button>
+                        {% if tx.transaction_type == 'rent' and tx.status == 'Confirmed' %}
+                        <button type="button" onclick="completeRental({{ tx.id }})" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500 hover:text-slate-950 font-mono font-bold">Selesaikan Sewa</button>
+                        {% elif tx.status == 'Completed' %}
+                        <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-mono text-[10px]">Returned</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<!-- ======================================================================= -->
+<!-- MODAL TAMBAH / EDIT ARMADA + UPLOAD MODEL 3D .GLB                       -->
+<!-- ======================================================================= -->
+<div id="vehicleFormModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card max-w-2xl w-full p-6 card-shadow my-auto">
+        <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-200 dark:border-slate-800">
+            <div>
+                <span class="text-[10px] font-mono uppercase text-rentalCyan font-bold">Fleet Manager</span>
+                <h3 id="vfModalTitle" class="text-lg font-extrabold">Tambah Unit Mobil Baru</h3>
+            </div>
+            <button type="button" onclick="closeVehicleFormModal()" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800">✕</button>
+        </div>
+
+        <form id="vehicleCrudForm" onsubmit="submitVehicleCrud(event)" enctype="multipart/form-data" class="space-y-3.5 text-xs">
+            <input type="hidden" id="vfId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Merek</label>
+                    <input id="vfBrand" name="brand" required placeholder="Contoh: BMW" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block font-bold mb-1">Nama Model Lengkap</label>
+                    <input id="vfName" name="name" required placeholder="Contoh: BMW M5 Competition" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Layanan</label>
+                    <select id="vfType" name="listing_type" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold">
+                        <option value="buy">Beli / Showroom</option>
+                        <option value="rent">Rental Harian</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Status</label>
+                    <select id="vfStatus" name="status" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                        <option value="Available">Available</option>
+                        <option value="Booked (Rental)">Booked (Rental)</option>
+                        <option value="Sold">Sold</option>
+                        <option value="Maintenance">Maintenance</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Tahun</label>
+                    <input id="vfYear" name="year" type="number" value="2026" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Kode Unit / Plat</label>
+                    <input id="vfUnitCode" name="unit_code" placeholder="Otomatis jika kosong" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Harga (Rp OTR / Tarif Harian)</label>
+                    <input id="vfPrice" name="price" type="number" required placeholder="2450000000" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Tag Fitur (pisahkan koma)</label>
+                    <input id="vfTags" name="tags" value="EV,Automatic,Sunroof" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Horsepower (HP)</label>
+                    <input id="vfHp" name="horsepower" type="number" value="550" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">0–100 km/j (dtk)</label>
+                    <input id="vfAccel" name="zero_to_hundred" type="number" step="0.1" value="3.2" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Range (km)</label>
+                    <input id="vfRange" name="range_km" type="number" value="580" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Drivetrain</label>
+                    <input id="vfDrive" name="drivetrain" value="AWD Dual-Motor" class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">Nama Warna Default</label>
+                    <input id="vfColorName" name="stock_color_name" value="Cyber Purple Metallic" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Warna Hex</label>
+                    <input id="vfColorHex" name="stock_color_hex" type="color" value="#7C3AED" class="h-9 w-full rounded-xl cursor-pointer bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-1" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Trim Interior</label>
+                    <input id="vfInterior" name="stock_interior" value="Carbon Alcantara" required class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+            </div>
+
+            <!-- UPLOAD / PILIH MODEL 3D .GLB LOKAL -->
+            <div class="p-3.5 rounded-xl bg-buyPurple/5 border border-buyPurple/25 space-y-2.5">
+                <span class="block text-[11px] font-mono uppercase text-buyPurple dark:text-purple-300 font-bold">
+                    Model Mobil 3D Lokal (.GLB / .GLTF)
+                </span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] text-slate-500 mb-1">Pilih dari folder static/models/</label>
+                        <select id="vfModelUrl" name="model_url" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 font-mono">
+                            <option value="">-- Gunakan Model 3D Bawaan Studio --</option>
+                            {% for m in local_models %}
+                            <option value="{{ m }}">{{ m.split('/')[-1] }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-500 mb-1">Atau Upload File .glb dari Komputer</label>
+                        <input id="vfModelFile" name="model_file" type="file" accept=".glb,.gltf" class="w-full text-[11px] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-buyPurple file:text-white file:font-bold cursor-pointer" />
+                    </div>
+                </div>
+            </div>
+
+            <!-- FOTO KENDARAAN (URL ATAU UPLOAD LOKAL) -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block font-bold mb-1">URL Foto Mobil</label>
+                    <input id="vfImageUrl" name="image_url" placeholder="https://..." class="w-full px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700" />
+                </div>
+                <div>
+                    <label class="block font-bold mb-1">Atau Upload Foto Lokal (PNG/JPG)</label>
+                    <input id="vfImageFile" name="image_file" type="file" accept=".png,.jpg,.jpeg,.webp" class="w-full text-[11px] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-800 file:text-white file:font-bold cursor-pointer" />
+                </div>
+            </div>
+
+            <div id="vfFeedback" class="hidden p-2.5 rounded-xl font-semibold"></div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+                <button type="button" onclick="closeVehicleFormModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold">Batal</button>
+                <button type="submit" id="vfSubmitBtn" class="px-5 py-2.5 rounded-xl bg-buyPurple hover:bg-purple-600 text-white font-extrabold purple-glow transition">
+                    Simpan Kendaraan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const chartData = {{ chart_data | tojson | safe }};
+    let revChartInstance = null, ratioChartInstance = null;
+
+    function buildCharts() {
+        const isDark = document.documentElement.classList.contains('dark');
+        const textColor = isDark ? '#94A3B8' : '#475569';
+        const gridColor = isDark ? 'rgba(148, 163, 184, 0.12)' : 'rgba(15, 23, 42, 0.08)';
+
+        if (revChartInstance) revChartInstance.destroy();
+        if (ratioChartInstance) ratioChartInstance.destroy();
+
+        revChartInstance = new Chart(document.getElementById('revenueChart'), {
+            type: 'bar',
+            data: {
+                labels: chartData.labels,
+                datasets: [
+                    { label: 'Rental Harian (Juta Rp)', data: chartData.rent_rev_m, backgroundColor: 'rgba(6, 182, 212, 0.85)', borderRadius: 8 },
+                    { label: 'Penjualan Showroom (Juta Rp)', data: chartData.buy_rev_m, backgroundColor: 'rgba(124, 58, 237, 0.85)', borderRadius: 8 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: textColor, font: { family: 'JetBrains Mono', size: 11 } } } },
+                scales: {
+                    x: { ticks: { color: textColor }, grid: { display: false } },
+                    y: { ticks: { color: textColor }, grid: { color: gridColor } }
+                }
+            }
+        });
+
+        ratioChartInstance = new Chart(document.getElementById('ratioChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Rental Harian', 'Beli Mobil'],
+                datasets: [{ data: [chartData.rent_count, chartData.buy_count], backgroundColor: ['#06B6D4', '#7C3AED'], borderWidth: 0, hoverOffset: 6 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: { legend: { position: 'bottom', labels: { color: textColor, font: { family: 'JetBrains Mono', size: 11 } } } }
+            }
+        });
+    }
+
+    buildCharts();
+    window.addEventListener('aerodrive-theme-changed', buildCharts);
+
+    // ---------- FLEET CRUD MODAL ----------
+    function openVehicleFormModal(car = null) {
+        document.getElementById('vehicleCrudForm').reset();
+        document.getElementById('vfFeedback').classList.add('hidden');
+
+        if (car) {
+            document.getElementById('vfModalTitle').textContent = `Edit Unit: ${car.brand} ${car.name}`;
+            document.getElementById('vfSubmitBtn').textContent = 'Simpan Perubahan';
+            document.getElementById('vfId').value = car.id;
+            document.getElementById('vfBrand').value = car.brand;
+            document.getElementById('vfName').value = car.name;
+            document.getElementById('vfType').value = car.listing_type;
+            document.getElementById('vfStatus').value = car.status;
+            document.getElementById('vfYear').value = car.year;
+            document.getElementById('vfUnitCode').value = car.unit_code;
+            document.getElementById('vfPrice').value = car.price;
+            document.getElementById('vfTags').value = car.tags;
+            document.getElementById('vfHp').value = car.horsepower;
+            document.getElementById('vfAccel').value = car.zero_to_hundred;
+            document.getElementById('vfRange').value = car.range_km;
+            document.getElementById('vfDrive').value = car.drivetrain;
+            document.getElementById('vfColorName').value = car.stock_color_name;
+            document.getElementById('vfColorHex').value = car.stock_color_hex;
+            document.getElementById('vfInterior').value = car.stock_interior;
+            document.getElementById('vfImageUrl').value = car.image_url;
+
+            const sel = document.getElementById('vfModelUrl');
+            if (car.model_url && !Array.from(sel.options).some(o => o.value === car.model_url)) {
+                const opt = document.createElement('option');
+                opt.value = car.model_url;
+                opt.textContent = car.model_url.split('/').pop();
+                sel.appendChild(opt);
+            }
+            sel.value = car.model_url || '';
+        } else {
+            document.getElementById('vfModalTitle').textContent = 'Tambah Unit Mobil Baru';
+            document.getElementById('vfSubmitBtn').textContent = 'Tambahkan ke Armada';
+            document.getElementById('vfId').value = '';
+            document.getElementById('vfModelUrl').value = '';
+        }
+
+        const m = document.getElementById('vehicleFormModal');
+        m.classList.remove('hidden');
+        m.classList.add('flex');
+    }
+
+    function closeVehicleFormModal() {
+        const m = document.getElementById('vehicleFormModal');
+        m.classList.add('hidden');
+        m.classList.remove('flex');
+    }
+
+    async function submitVehicleCrud(e) {
+        e.preventDefault();
+        const form = document.getElementById('vehicleCrudForm');
+        const fd = new FormData(form);
+        const editId = document.getElementById('vfId').value;
+        const endpoint = editId ? `/api/admin/vehicles/${editId}/update` : '/api/admin/vehicles';
+
+        const btn = document.getElementById('vfSubmitBtn');
+        btn.disabled = true;
+        btn.textContent = 'Menyimpan...';
+
+        const res = await fetch(endpoint, { method: 'POST', body: fd });
+        const data = await res.json();
+        const fb = document.getElementById('vfFeedback');
+        fb.textContent = data.message;
+        fb.className = data.success
+            ? 'p-2.5 rounded-xl font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+            : 'p-2.5 rounded-xl font-semibold bg-rose-500/15 text-rose-400 border border-rose-500/30';
+        fb.classList.remove('hidden');
+
+        if (data.success) {
+            setTimeout(() => window.location.reload(), 700);
+        } else {
+            btn.disabled = false;
+            btn.textContent = 'Simpan Kendaraan';
+        }
+    }
+
+    async function deleteVehicle(vehicleId, name) {
+        if (!confirm(`Hapus permanen unit "${name}" beserta data terkait?`)) return;
+        const res = await fetch(`/api/admin/vehicles/${vehicleId}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (data.success) window.location.reload();
+        else alert(data.message);
+    }
+
+    async function updateKyc(userId, status) {
+        const res = await fetch(`/api/admin/kyc/${userId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status })
+        });
+        if ((await res.json()).success) window.location.reload();
+    }
+
+    async function completeRental(txId) {
+        if (!confirm('Tandai unit rental telah dikembalikan?')) return;
+        const res = await fetch(`/api/transactions/${txId}/complete`, { method: 'POST' });
+        if ((await res.json()).success) window.location.reload();
+    }
+</script>
+{% endblock %}

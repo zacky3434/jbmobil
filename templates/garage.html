@@ -1,0 +1,170 @@
+{% extends "base.html" %}
+{% block title %}Garasi Saya — AeroDrive 360{% endblock %}
+
+{% block content %}
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+    <!-- LEFT: PROFILE & SIM/KTP KYC VERIFICATION CARD -->
+    <section class="lg:col-span-4 space-y-5">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow">
+            <div class="flex items-center gap-3.5 pb-4 mb-4 border-b border-slate-200 dark:border-slate-800">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rentalCyan to-buyPurple flex items-center justify-center text-white font-extrabold text-lg">
+                    {{ current_user.full_name[:2] | upper }}
+                </div>
+                <div>
+                    <h2 class="font-extrabold text-base">{{ current_user.full_name }}</h2>
+                    <p class="text-xs font-mono text-slate-400">{{ current_user.email }}</p>
+                </div>
+            </div>
+
+            <!-- KYC Badge -->
+            <div class="p-3.5 rounded-xl border mb-4
+                {% if current_user.kyc_status == 'verified' %}
+                    bg-emerald-500/10 border-emerald-500/30 text-emerald-400
+                {% elif current_user.kyc_status == 'pending' %}
+                    bg-amber-500/10 border-amber-500/30 text-amber-400
+                {% else %}
+                    bg-rose-500/10 border-rose-500/30 text-rose-400
+                {% endif %}">
+                <div class="text-xs font-mono font-bold uppercase flex items-center justify-between">
+                    <span>Verifikasi SIM A & KTP</span>
+                    <span>● {{ current_user.kyc_status }}</span>
+                </div>
+                <p class="text-[11px] mt-1 text-slate-600 dark:text-slate-300">
+                    {% if current_user.kyc_status == 'verified' %}
+                        Identitas Anda terverifikasi. Anda bebas memesan semua unit Rental Harian.
+                    {% elif current_user.kyc_status == 'pending' %}
+                        Dokumen sedang ditinjau Admin di halaman Admin Analitik.
+                    {% else %}
+                        Lengkapi NIK KTP & SIM A agar dapat melakukan booking Rental Harian.
+                    {% endif %}
+                </p>
+            </div>
+
+            <!-- KYC Submission Form -->
+            <form onsubmit="submitKyc(event)" class="space-y-3 text-xs">
+                <div>
+                    <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Nomor NIK KTP</label>
+                    <input id="kycKtp" value="{{ current_user.ktp_number }}" required placeholder="3517xxxxxxxxxxxx" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div>
+                    <label class="block font-mono text-[11px] text-slate-400 uppercase mb-1">Nomor SIM A</label>
+                    <input id="kycSim" value="{{ current_user.sim_number }}" required placeholder="SIM-A-xxxxxxxx" class="w-full px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-mono" />
+                </div>
+                <div id="kycFeedback" class="hidden text-xs font-semibold p-2.5 rounded-xl"></div>
+                <button type="submit" class="w-full py-2.5 rounded-xl bg-rentalCyan hover:bg-cyan-400 text-slate-950 font-extrabold cyan-glow transition">
+                    {{ 'Perbarui Data SIM & KTP' if current_user.kyc_status != 'unverified' else 'Ajukan Verifikasi SIM & KTP' }}
+                </button>
+            </form>
+        </div>
+    </section>
+
+    <!-- RIGHT: MY GARAGE VEHICLES & E-CONTRACT HISTORY -->
+    <section class="lg:col-span-8">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <h2 class="text-lg font-extrabold">Garasi Saya & Riwayat E-Contract</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Semua unit pembelian custom warna & reservasi rental harian Anda</p>
+                </div>
+                <a href="{{ url_for('index') }}" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-buyPurple text-white purple-glow">+ Eksplor Showroom</a>
+            </div>
+
+            {% if transactions %}
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {% for tx in transactions %}
+                <div class="rounded-card border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50/70 dark:bg-slate-950/60 flex flex-col justify-between">
+                    <div>
+                        <div class="relative h-36 bg-slate-900">
+                            <img src="{{ tx.image_url }}" alt="{{ tx.vehicle_name }}" class="w-full h-full object-cover" />
+                            <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 to-transparent"></div>
+                            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase {{ 'bg-rentalCyan text-slate-950' if tx.transaction_type == 'rent' else 'bg-buyPurple text-white' }}">
+                                {{ 'RENTAL • ' ~ tx.status if tx.transaction_type == 'rent' else 'MILIK PRIBADI' }}
+                            </span>
+                            <span class="absolute bottom-2 left-3 text-xs font-mono font-bold text-white">{{ tx.booking_code }}</span>
+                        </div>
+                        <div class="p-4 text-xs space-y-1.5">
+                            <h3 class="text-sm font-extrabold">{{ tx.vehicle_brand }} {{ tx.vehicle_name }}</h3>
+                            <div class="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
+                                <span class="w-3 h-3 rounded-full border border-white/40" style="background:{{ tx.ext_color_hex }}"></span>
+                                <span>{{ tx.ext_color_name }} • {{ tx.int_trim }}</span>
+                            </div>
+                            <div class="font-mono text-[11px] text-slate-400">
+                                {% if tx.transaction_type == 'rent' %}
+                                    Jadwal: {{ tx.start_date }} s/d {{ tx.end_date }} ({{ tx.rental_days }} Hari)
+                                {% else %}
+                                    Skema: {{ tx.payment_method }}
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="px-4 pb-4 pt-2 border-t border-slate-200/70 dark:border-slate-800 flex items-center justify-between">
+                        <strong class="font-mono text-sm {{ 'text-rentalCyan' if tx.transaction_type == 'rent' else 'text-buyPurple dark:text-purple-400' }}">
+                            Rp {{ "{:,.0f}".format(tx.total_price).replace(",", ".") }}
+                        </strong>
+                        <button onclick='openEContractModal({{ tx | tojson | safe }})' class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-[11px] font-mono font-bold">
+                            Buka QR Pass
+                        </button>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="py-12 text-center text-slate-400 text-xs">
+                Garasi Anda masih kosong. Pilih mobil di Showroom untuk membeli atau menyewa unit pertama Anda!
+            </div>
+            {% endif %}
+        </div>
+    <!-- JADWAL TEST DRIVE SAYA -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-card p-5 card-shadow mt-6">
+            <h2 class="text-base font-extrabold mb-1">Jadwal Test Drive & Inspeksi Unit</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Daftar janji temu test drive di showroom maupun home-visit</p>
+
+            {% if test_drives %}
+            <div class="space-y-3">
+                {% for td in test_drives %}
+                <div class="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/60">
+                    <div class="flex items-center gap-3">
+                        <img src="{{ td.image_url }}" alt="{{ td.vehicle_name }}" class="w-16 h-12 rounded-lg object-cover" />
+                        <div class="text-xs">
+                            <strong class="block text-sm">{{ td.vehicle_brand }} {{ td.vehicle_name }}</strong>
+                            <span class="font-mono text-slate-400">{{ td.visit_date }} • {{ td.time_slot }} • {{ td.location_type }}</span>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-rentalCyan/15 text-rentalCyan">
+                        ● {{ td.status }}
+                    </span>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-xs text-slate-400 py-4 text-center">Belum ada jadwal Test Drive. Klik tombol "Test Drive" pada mobil di Showroom.</p>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function submitKyc(e) {
+        e.preventDefault();
+        const res = await fetch('/api/kyc/submit', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                ktp_number: document.getElementById('kycKtp').value,
+                sim_number: document.getElementById('kycSim').value
+            })
+        });
+        const data = await res.json();
+        const fb = document.getElementById('kycFeedback');
+        fb.textContent = data.message;
+        fb.className = data.success
+            ? 'text-xs font-semibold p-2.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+            : 'text-xs font-semibold p-2.5 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/30';
+        fb.classList.remove('hidden');
+        if (data.success) setTimeout(() => window.location.reload(), 900);
+    }
+</script>
+{% endblock %}
